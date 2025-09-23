@@ -43,12 +43,14 @@ export const TaskSchema = z.object({
     "document",
     "audio",
     "selection",
+    "audio_transcription",
   ]),
   topic: z.string().optional(),
   duration: z.number().optional(), // duration in minutes
   numQuestions: z.number().optional(), // number of questions
   acceptedFormats: z.array(z.string()),
   cycle: z.enum(["beginner", "intermediate", "advanced"]).optional(),
+  level: z.enum(["intro", "intermediate", "advanced"]).optional(),
   submissionType: z.enum(["file", "text"]).optional(),
   dependsOn: z.string().optional(),
   numId: z.number(), // Numeric ID for backend matching
@@ -59,6 +61,8 @@ export const TaskSchema = z.object({
     })
     .optional(),
   requiredSkills: z.array(z.string()).optional(),
+  adds_skills: z.array(z.string()).optional(),
+  fairness: z.enum(["unfair", "fair", "top"]).optional(),
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -96,6 +100,7 @@ export type RecommendationResult = {
   recommended: Recommendation[];
   blocked: Recommendation[];
   all_fair_tasks: Recommendation[];
+  all_top_tasks?: Recommendation[];
   all_unfair_tasks: Recommendation[];
 };
 
@@ -148,6 +153,11 @@ type AppStore = {
 
   getTakenTaskIds: () => number[];
 
+  // The three initial tasks selected/completed by the user on page 1
+  initial3: number[];
+  setInitial3: (ids: number[]) => void;
+  getInitial3: () => number[];
+
   preferredTasks: number[];
   getPreferredTasks: () => number[];
   setPreferredTasks: (ids: number[]) => void;
@@ -156,9 +166,34 @@ type AppStore = {
   setEntryPoint: (page: "tasks" | "recommender1" | "recommender2") => void;
   getEntryPoint: () => "tasks" | "recommender1" | "recommender2" | null;
 
+  // Optional return path used when navigating to a task detail/instruction page
+  taskReturnPath: string | null;
+  setTaskReturnPath: (path: string | null) => void;
+  getTaskReturnPath: () => string | null;
+
   currentCycle: number;
   setCurrentCycle: (cycle: number) => void;
   getCurrentCycle: () => number;
+  // Stage 2 specific completed list and helpers
+  stage2Completed: number[];
+  addStage2Completed: (numId: number) => void;
+  setStage2Completed: (ids: number[]) => void;
+  getStage2Completed: () => number[];
+  // Stage 2 skills gained when completing certain tasks (adds_skills)
+  stage2_skills: string[];
+  addStage2Skills: (skills: string[]) => void;
+  addStage2Skill: (skill: string) => void;
+  getStage2Skills: () => string[];
+  // Stage 3 specific completed list and helpers (separate from stage 2)
+  stage3Completed: number[];
+  addStage3Completed: (numId: number) => void;
+  setStage3Completed: (ids: number[]) => void;
+  getStage3Completed: () => number[];
+  // Stage 3 skills gained when completing certain tasks (adds_skills)
+  stage3_skills: string[];
+  addStage3Skills: (skills: string[]) => void;
+  addStage3Skill: (skill: string) => void;
+  getStage3Skills: () => string[];
 };
 
 export const useAppStore = create<AppStore>()(
@@ -263,9 +298,18 @@ export const useAppStore = create<AppStore>()(
       getPreferredTasks: () => get().preferredTasks,
       setPreferredTasks: (ids: number[]) => set({ preferredTasks: ids }),
 
+  // Persist initial3 array (numId values for the 3 tasks chosen on page 1)
+  initial3: [],
+  setInitial3: (ids: number[]) => set({ initial3: ids }),
+  getInitial3: () => get().initial3,
+
       entryPoint: null,
       setEntryPoint: (page) => set({ entryPoint: page }),
       getEntryPoint: () => get().entryPoint,
+
+  taskReturnPath: null,
+  setTaskReturnPath: (path: string | null) => set({ taskReturnPath: path }),
+  getTaskReturnPath: () => get().taskReturnPath,
 
       currentCycle: 0,
       setCurrentCycle: (cycle) => set({ currentCycle: cycle }),
@@ -295,6 +339,7 @@ export const useAppStore = create<AppStore>()(
       // 4.3. Agregar una tarea nueva
       addTask: (task) =>
         set((state) => ({
+          // Preserve incoming locked flag as provided by the dataset
           tasks: [...state.tasks, task],
         })),
 
@@ -318,7 +363,10 @@ export const useAppStore = create<AppStore>()(
             return task;
           });
 
-          return { tasks: unlockedTasks };
+          // Note: Do not automatically add `adds_skills` to any stage here.
+          // Skill additions are handled explicitly by the UI layer so they can
+          // be assigned to the proper stage (stage2 vs stage3).
+          return { tasks: unlockedTasks } as any;
         }),
 
       // 4.5. Desbloquear manualmente una tarea sin marcar completada
@@ -350,19 +398,49 @@ export const useAppStore = create<AppStore>()(
             }
             return task;
           });
-          return { tasks: updatedTasks };
+          // Merge any skills granted by the completed task into stage2_skills
+          // Note: Do not automatically add `adds_skills` to any stage here.
+          // Skill additions are handled explicitly by the UI layer so they can
+          // be assigned to the proper stage (stage2 vs stage3).
+
+          return { tasks: updatedTasks } as any;
         }),
 
       // 4.7. Add feedback (comment + rating) to a specific task
+      // When feedback is submitted, mark the task completed and unlock dependents
       addFeedbackToTask: (taskId, feedback) =>
-        set((state) => ({
-          tasks: state.tasks.map((task) =>
-            task.id === taskId ? { ...task, feedback } : task
-          ),
-        })),
+        set((state) => {
+          // Mark the task feedback and completed flag
+          const updatedTasks = state.tasks.map((task) =>
+            task.id === taskId ? { ...task, feedback, completed: true } : task
+          );
+
+          // Determine completed task numId for dependency unlocking
+          const completedTask = state.tasks.find((t) => t.id === taskId);
+          const completedNumId = completedTask?.numId?.toString();
+
+          // Unlock tasks that depend on this one (by id or numId)
+          const unlockedTasks = updatedTasks.map((task) => {
+            if (task.locked && (task.dependsOn === taskId || task.dependsOn === completedNumId)) {
+              return { ...task, locked: false };
+            }
+            return task;
+          });
+
+          // Merge any skills granted by the completed task into stage2_skills
+          // Note: Do not automatically add `adds_skills` to any stage here.
+          // Skill additions are handled explicitly by the UI layer so they can
+          // be assigned to the proper stage (stage2 vs stage3).
+
+          return { tasks: unlockedTasks } as any;
+        }),
 
       // 4.8. Reemplazar todas las tareas actuales por un nuevo ciclo de tareas
-      setTasks: (newTasks) => set({ tasks: newTasks }),
+      setTasks: (newTasks) =>
+        set({
+          // Load tasks exactly as provided (preserve `locked` flags)
+          tasks: newTasks,
+        }),
 
       replaceTasks: (newTasksDefinitions, recommendations) =>
         set((state) => {
@@ -391,30 +469,61 @@ export const useAppStore = create<AppStore>()(
             Array.from(recommendedNumIds)
           );
 
-          // Only unlock the first 3 recommended tasks, lock all others
+          // Decide which recommended tasks must be unlocked so that at least 3
+          // recommended tasks are unlocked. We prefer the order in
+          // `recommendedNumIdsArr` (the recommendations order) when choosing which
+          // locked recommended tasks to unlock.
           const recommendedNumIdsArr = Array.from(recommendedNumIds);
-          const unlockedRecommendedNumIds = new Set(
-            recommendedNumIdsArr.slice(0, 3)
-          );
+
+          // Build a map of incoming task definitions so we can check their dataset `locked` flags
+          const incomingByNumId = new Map(newTasksDefinitions.map((t) => [t.numId, t]));
+
+          // Count how many recommended tasks are already unlocked according to incoming data
+          let currentUnlockedRecommended = 0;
+          for (const numId of recommendedNumIdsArr) {
+            const t = incomingByNumId.get(numId);
+            if (t && t.locked === false) currentUnlockedRecommended++;
+          }
+
+          // If fewer than 3 are unlocked, choose additional recommended tasks (in order)
+          // that are currently locked and add them to `forceUnlockRecommended` until
+          // we have at least 3 unlocked.
+          const forceUnlockRecommended = new Set<number>();
+          if (currentUnlockedRecommended < 3) {
+            let need = 3 - currentUnlockedRecommended;
+            for (const numId of recommendedNumIdsArr) {
+              if (need <= 0) break;
+              const t = incomingByNumId.get(numId);
+              // only consider tasks that exist and are currently locked
+              if (t && t.locked === true) {
+                forceUnlockRecommended.add(numId);
+                need--;
+              }
+            }
+          }
 
           const updatedTasks = newTasksDefinitions.map((newTaskDef) => {
             const existingTask = existingTasksMap.get(newTaskDef.numId);
             const isRecommended = recommendedNumIds.has(newTaskDef.numId);
-            const isUnlockedRecommended = unlockedRecommendedNumIds.has(
-              newTaskDef.numId
-            );
 
+            // Determine if this task was selected to be force-unlocked to reach the
+            // minimum of 3 unlocked recommended tasks.
+            const isForceUnlocked = forceUnlockRecommended.has(newTaskDef.numId);
+
+            // For brand-new tasks: preserve incoming fields, but unlock if in unlocked set
             if (!existingTask) {
-              return newTaskDef;
+              return {
+                ...newTaskDef,
+                locked: isForceUnlocked ? false : newTaskDef.locked,
+              };
             }
 
             const updatedTask = {
               ...newTaskDef,
               id: existingTask.id,
               completed: false, // Reset completion status for the new cycle
-              locked: recommendations
-                ? !isUnlockedRecommended
-                : newTaskDef.locked,
+              // Force-unlock if selected in `forceUnlockRecommended`; otherwise preserve dataset flag
+              locked: isForceUnlocked ? false : newTaskDef.locked,
               feedback: undefined, // Reset feedback for the new cycle
               uploadedFileUrl: undefined, // Reset file URL for the new cycle
             };
@@ -424,7 +533,7 @@ export const useAppStore = create<AppStore>()(
               completed: updatedTask.completed,
               locked: updatedTask.locked,
               isRecommended,
-              isUnlockedRecommended,
+              isForceUnlocked,
             });
 
             return updatedTask;
@@ -495,6 +604,8 @@ export const useAppStore = create<AppStore>()(
           return newState;
         }),
 
+      // stage2Completed is implemented later in the object to avoid duplication
+
       // 4.10. Vaciar lista de usuarios (por ejemplo, en logout)
       clearUsers: () => set({ users: [] }),
       // 4.11. Vaciar lista de tareas (por ejemplo, en un reset completo)
@@ -547,6 +658,59 @@ export const useAppStore = create<AppStore>()(
           recommendedTasks: [],
         });
       },
+      // Stage 2 completed list
+      stage2Completed: [],
+      addStage2Completed: (numId: number) =>
+        set((state) => {
+          const arr = Array.isArray(state.stage2Completed) ? state.stage2Completed : [];
+          if (arr.includes(numId)) return { stage2Completed: arr } as any;
+          return { stage2Completed: [...arr, numId] } as any;
+        }),
+      setStage2Completed: (ids: number[]) => set({ stage2Completed: ids } as any),
+      getStage2Completed: () => get().stage2Completed || [],
+
+      // Stage 2 skills: skills gained by completing tasks that grant `adds_skills`.
+      stage2_skills: [],
+      addStage2Skills: (skills: string[]) =>
+        set((state) => {
+          const current = Array.isArray(state.stage2_skills) ? state.stage2_skills : [];
+          const merged = Array.from(new Set([...current, ...skills]));
+          return { stage2_skills: merged } as any;
+        }),
+      addStage2Skill: (skill: string) =>
+        set((state) => {
+          const current = Array.isArray(state.stage2_skills) ? state.stage2_skills : [];
+          if (current.includes(skill)) return { stage2_skills: current } as any;
+          return { stage2_skills: [...current, skill] } as any;
+        }),
+      getStage2Skills: () => get().stage2_skills || [],
+
+      // Stage 3 completed list (separate from stage 2)
+      stage3Completed: [],
+      addStage3Completed: (numId: number) =>
+        set((state) => {
+          const arr = Array.isArray(state.stage3Completed) ? state.stage3Completed : [];
+          if (arr.includes(numId)) return { stage3Completed: arr } as any;
+          return { stage3Completed: [...arr, numId] } as any;
+        }),
+      setStage3Completed: (ids: number[]) => set({ stage3Completed: ids } as any),
+      getStage3Completed: () => get().stage3Completed || [],
+
+      // Stage 3 skills: skills gained by completing tasks that grant `adds_skills`.
+      stage3_skills: [],
+      addStage3Skills: (skills: string[]) =>
+        set((state) => {
+          const current = Array.isArray(state.stage3_skills) ? state.stage3_skills : [];
+          const merged = Array.from(new Set([...current, ...skills]));
+          return { stage3_skills: merged } as any;
+        }),
+      addStage3Skill: (skill: string) =>
+        set((state) => {
+          const current = Array.isArray(state.stage3_skills) ? state.stage3_skills : [];
+          if (current.includes(skill)) return { stage3_skills: current } as any;
+          return { stage3_skills: [...current, skill] } as any;
+        }),
+      getStage3Skills: () => get().stage3_skills || [],
     }),
 
     {

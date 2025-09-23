@@ -26,51 +26,54 @@ export default function ThankYouPage() {
     );
   };
 
-  // Automatically download data when component mounts
+  // Temporarily disabled automatic download of app data.
+  // This previously created a JSON blob and triggered a download on mount.
+  // If you want to re-enable later, restore the `downloadData` function and
+  // call it here. Keeping the effect dependencies for future use.
   useEffect(() => {
-    // Function to download data as JSON
-    const downloadData = () => {
-      // Create a data object with all the state we want to save
-      const data = {
-        users,
-        tasks,
-        oldTaskCycles,
-        feedbackHistory,
-        recommendedTasks,
-        userSkills,
-        timestamp: new Date().toISOString(),
-        metadata: {
-          userAgent:
-            typeof window !== "undefined" ? window.navigator.userAgent : null,
-          screenResolution:
-            typeof window !== "undefined"
-              ? `${window.screen.width}x${window.screen.height}`
-              : null,
-        },
-      };
+    // // Function to download data as JSON
+    // const downloadData = () => {
+    //   // Create a data object with all the state we want to save
+    //   const data = {
+    //     users,
+    //     tasks,
+    //     oldTaskCycles,
+    //     feedbackHistory,
+    //     recommendedTasks,
+    //     userSkills,
+    //     timestamp: new Date().toISOString(),
+    //     metadata: {
+    //       userAgent:
+    //         typeof window !== "undefined" ? window.navigator.userAgent : null,
+    //       screenResolution:
+    //         typeof window !== "undefined"
+    //           ? `${window.screen.width}x${window.screen.height}`
+    //           : null,
+    //     },
+    //   };
+    //
+    //   // Create a blob with the data
+    //   const blob = new Blob([JSON.stringify(data, null, 2)], {
+    //     type: "application/json",
+    //   });
+    //   const url = URL.createObjectURL(blob);
+    //
+    //   // Create a temporary anchor element and trigger download
+    //   const a = document.createElement("a");
+    //   a.href = url;
+    //   a.download = `app-data-${new Date().toISOString().slice(0, 10)}.json`;
+    //   document.body.appendChild(a);
+    //   a.click();
+    //
+    //   // Cleanup
+    //   setTimeout(() => {
+    //     document.body.removeChild(a);
+    //     window.URL.revokeObjectURL(url);
+    //   }, 100);
+    // };
 
-      // Create a blob with the data
-      const blob = new Blob([JSON.stringify(data, null, 2)], {
-        type: "application/json",
-      });
-      const url = URL.createObjectURL(blob);
-
-      // Create a temporary anchor element and trigger download
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `app-data-${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-
-      // Cleanup
-      setTimeout(() => {
-        document.body.removeChild(a);
-        window.URL.revokeObjectURL(url);
-      }, 100);
-    };
-
-    // Execute the download
-    downloadData();
+    // // Execute the download
+    // downloadData();
   }, [
     users,
     tasks,

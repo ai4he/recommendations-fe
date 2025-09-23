@@ -567,7 +567,8 @@ function TaskDetailPage() {
       {(task.name === "Audio Sample" ||
         task.name === "Audio Recording" ||
         task.name === "Voice Recording" ||
-        task.name === "Audio Transcription") &&
+        task.name === "Audio Transcription" ||
+        task.type === "audio") &&
         selectedAudio !== null && (
           <div className="flex items-center justify-center">
             <audio controls>

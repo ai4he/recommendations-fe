@@ -8,19 +8,9 @@ def format_price_per_hour(price, duration):
     return (price / duration) * 60  # Convertir a precio por hora
 
 def test_recommendation_system():
-    with open("Tasks.ts", "r", encoding="utf-8") as f:
-        ts_content = f.read()
-
-    match = re.search(r"=\s*(\[.*\]);", ts_content, re.DOTALL)
-    if not match:
-        raise ValueError("Could not find task array in advancedTasks.ts")
-    array_str = match.group(1)  # just the array [ ... ]
-
-    array_str = re.sub(r"(\w+):", r'"\1":', array_str)
-    array_str = array_str.replace("'", '"')
-    array_str = re.sub(r",(\s*[}\]])", r"\1", array_str)
-
-    tasks_data = json.loads(array_str)
+    # Load the canonical backend tasks JSON instead of parsing a TypeScript file
+    with open("tasks.json", "r", encoding="utf-8") as f:
+        tasks_data = json.load(f)
     tasks_df = pd.DataFrame(tasks_data)
     tasks_df = tasks_df.rename(columns={
         "numId": "Task",
@@ -29,9 +19,19 @@ def test_recommendation_system():
 
     all_tasks = tasks_df.to_dict(orient="records")
 
+    # Build a DataFrame for available tasks (simulate frontend payload)
+    tasks_df = pd.DataFrame(tasks_data)
+    tasks_df = tasks_df.rename(columns={
+        "numId": "Task",
+        "numQuestions": "num_questions"
+    })
+
+    # Use a subset of tasks as the available payload for the test
+    tasks_payload = tasks_df.head(20).to_dict(orient="records")
+
     result = get_recommendations_dynamic(
-        chosen_tasks=[18,24],
-        tasks_payload=tasks_payload,
+        chosen_tasks=[18, 24],
+        tasks_payload=pd.DataFrame(tasks_payload),
         choice_sequences=None
     )
 

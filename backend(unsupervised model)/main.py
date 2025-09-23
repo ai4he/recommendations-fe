@@ -61,15 +61,7 @@ class TaskItem(BaseModel):
     Task: int
     Skill: int
     Length: int
-    # We use Literal[...] to restrict allowed string values for `type`
-    type: Literal[
-        "transcription",
-        "image_labeling",
-        "text_labeling",
-        "voice_recording",
-        "video_recording",
-        "survey_response",
-    ]
+    type: str
     price: float
     num_questions: int
     duration: int

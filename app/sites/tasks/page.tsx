@@ -264,6 +264,7 @@ export default function TasksPage() {
         try {
           const response = await fetch(
             "http://localhost:5000/api/recommend_unsupervised_with_feat",
+            // "http://13.221.139.11/api/recommend",
             {
               method: "POST",
               headers: {

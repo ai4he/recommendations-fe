@@ -6,41 +6,6 @@ from sklearn.metrics.pairwise import cosine_similarity
 import numpy as np
 
 
-def is_task_fair(task: dict) -> bool:
-    """
-    Determina si una tarea es justa basado en el precio por hora.
-    - $2 USD por hora o menos se considera injusto.
-    - Más de $10 se considera atractivo.
-    """   
-    price_per_hour = task['price'] / (task['duration'] / 60)  # precio por minuto * 60
-    return price_per_hour > 2.0  # Más de $2 por hora se considera justo
-
-def calculate_scores(task, tasks_df, chosen_tasks):
-    """Calculate additional scores for fair tasks."""
-    # Length score: prefer shorter durations
-    task["length_score"] = 1.0 - (task["duration"] - 5) / 25.0
-    
-    # Topic diversity
-    chosen_topics = [
-        tasks_df.loc[tasks_df["Task"] == t, "topic"].values[0]
-        for t in chosen_tasks 
-        if t in tasks_df["Task"].values
-    ]
-    task["topic_score"] = 1.0 if task["topic"] not in chosen_topics else 0.0
-    
-    # Price score: prefer prices around $10 (more attractive)
-    task["price_score"] = min(1.0, task["price"] / 10.0)  # Cap at 1.0 for $10+
-    
-    # Combined score with adjusted weights
-    task["score"] = (
-        0.4 * task["model_score"] +  # Less weight on model
-        0.2 * task["length_score"] +  # Same weight
-        0.2 * task["topic_score"] +   # Same weight
-        0.2 * task["price_score"]     # More weight on price
-    )
-    return task
-
-
 def top_contributing_feature(user_vec, task_vec, feature_names):
     u = user_vec / np.linalg.norm(user_vec)
     t = task_vec / np.linalg.norm(task_vec)
@@ -110,58 +75,39 @@ def get_recommendations_with_top_feat_dynamic(
             "num_questions": int(row["num_questions"]),
             "duration": int(row["duration"]),
             "topic": row["topic"],
-            "type": row["type"],
-            "is_fair": is_task_fair(row.to_dict())
+            "type": row["type"]
         }
 
         if similarities is not None:
             task_vec = X_avail[idx].flatten()
             top_feat, feat_score = top_contributing_feature(chosen_avg.flatten(), task_vec, feature_names)
             task_dict["model_score"] = float(similarities[idx])
+            # Expose a top-level `score` field expected by the frontend
+            task_dict["score"] = float(similarities[idx])
             task_dict["top_feature"] = top_feat
         else:
             task_dict["model_score"] = 0.0
+            task_dict["score"] = 0.0
             task_dict["top_feature"] = None
         return task_dict
 
 
-    # 4. Categorize all tasks
-    fair_tasks = []
-    unfair_tasks = []
-
+    # 4. Build list of candidate tasks (exclude already chosen)
+    candidate_tasks = []
     for idx, row in avail_tasks.iterrows():
         task_id = int(row["Task"])
         if task_id in chosen_tasks:
             continue
 
         task_dict = create_task_dict(row, idx)
-        
-        # Categorize task
-        if task_dict["is_fair"]:
-            fair_tasks.append(task_dict)
-        else:
-            unfair_tasks.append(task_dict)
+        candidate_tasks.append(task_dict)
 
-    # 5. Calculate scores for fair tasks
-    fair_tasks = [calculate_scores(task, avail_tasks, chosen_tasks) for task in fair_tasks]
-    
-    # 6. Sort fair tasks by score (highest first)
-    recommended_tasks = sorted(fair_tasks, key=lambda x: x["score"], reverse=True)
+    # 5. Sort candidates by the model similarity score (model_score)
+    # If similarities were not computed (no chosen tasks), model_score will be 0.0
+    recommended_tasks = sorted(candidate_tasks, key=lambda x: x.get("model_score", 0.0), reverse=True)
 
-    # 7. For first cycle, show some fair and unfair tasks
-    if len(chosen_tasks) == 0:
-        return {
-            "recommended": recommended_tasks[:3],
-            "blocked": sorted(unfair_tasks, key=lambda x: x["price_per_hour"])[:2],
-            "all_fair_tasks": fair_tasks,
-            "all_unfair_tasks": unfair_tasks
-        }
-
-    # 8. For subsequent cycles, only recommend fair tasks
+    # Return only model-based recommendations. No fair/unfair separation, no additional scoring.
     return {
-        "recommended": recommended_tasks,
-        "blocked": sorted(unfair_tasks, key=lambda x: x["price_per_hour"], reverse=True),
-        "all_fair_tasks": fair_tasks,
-        "all_unfair_tasks": unfair_tasks
+        "recommended": recommended_tasks
     }
 

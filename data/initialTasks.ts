@@ -152,7 +152,7 @@ export const initialTasks: Task[] = [
     description: "Participate in a product preference survey.",
     instructions: "write the product you prefer from each set of options.",
     price: 0.5,
-    locked: true,
+    locked: false,
     type: "image_labeling",
     topic: "ecommerce",
     duration: 6,
@@ -160,7 +160,6 @@ export const initialTasks: Task[] = [
     acceptedFormats: ["selection"],
     dependsOn: "7",
     completed: false,
-    requiredSkills: ["product_knowledge", "decision_making"],
     cycle: "intermediate"
   }
 ];
