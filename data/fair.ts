@@ -64,7 +64,7 @@ export const fairTasks = [
   numQuestions: 21,
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
-  adds_skills: ["survey_response", "medical_tasks"],
+  adds_skills: ["survey_response", "medical"],
   fairness: "fair"
 },
 {
@@ -81,7 +81,7 @@ export const fairTasks = [
   numQuestions: 18,
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
-  adds_skills: ["survey_response", "medical_tasks"],
+  adds_skills: ["survey_response", "medical"],
   fairness: "fair"
 },
 {

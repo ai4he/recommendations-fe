@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import DevBodyCleanup from "@/components/DevBodyCleanup";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -22,11 +23,18 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const isDev = process.env.NODE_ENV !== "production";
+
   return (
     <html lang="en">
       <body
+        suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
+        {/* Dev-only helper: remove extension attributes that commonly
+            cause hydration diffs (e.g., Grammarly). This component is
+            intentionally rendered only in development. */}
+        {isDev && <DevBodyCleanup />}
         {children}
       </body>
     </html>

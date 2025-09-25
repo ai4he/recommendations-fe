@@ -147,9 +147,12 @@ export default function TasksPage() {
   const router = useRouter();
   const resetApp = useAppStore((state) => state.resetApp);
   const stage3Completed = useAppStore((s) => s.stage3Completed);
+  const stage3CompletedFlag = useAppStore((s) => s.getStage3CompletedFlag());
   const addStage3Completed = useAppStore((s) => s.addStage3Completed);
   const setStage3Completed = useAppStore((s) => s.setStage3Completed);
   const getStage3Completed = useAppStore((s) => s.getStage3Completed);
+  const setStage3CompletedFlag = useAppStore((s) => s.setStage3CompletedFlag);
+  const getStage2CompletedFlag = useAppStore((s) => s.getStage2CompletedFlag);
   // Read the actual skills array from the store for stage 3 (not the getter function)
   const stage3_skills = useAppStore((s) => s.stage3_skills || []);
   const [showCompletionPanel, setShowCompletionPanel] = useState(false);
@@ -164,6 +167,25 @@ export default function TasksPage() {
   const [hydrated, setHydrated] = useState(false);
 
   const { setEntryPoint } = useAppStore();
+  // gating: only allow this page to load if stage 2 was completed for the current user
+  const [allowed, setAllowed] = useState(false);
+  const [prevIncomplete, setPrevIncomplete] = useState(false);
+  useEffect(() => {
+    try {
+      const ok = useAppStore.getState().getStage2CompletedFlag();
+      if (!ok) {
+        // previous stage not completed -> show message in-place
+        setPrevIncomplete(true);
+        setAllowed(false);
+        return;
+      }
+      setAllowed(true);
+    } catch (err) {
+      console.error("Failed to check stage2 completion", err);
+      setPrevIncomplete(true);
+      setAllowed(false);
+    }
+  }, [router]);
   useEffect(() => {
     setEntryPoint("recommender1");
   }, [setEntryPoint]);
@@ -196,54 +218,67 @@ export default function TasksPage() {
     }
   };
 
-  // Check if we should redirect to feedback page
-  useEffect(() => {
-    // Solo ejecutar si no estamos ya en la página de feedback
-    if (
-      typeof window !== "undefined" &&
-      window.location.pathname === "/sites/feedback"
-    ) {
-      return;
+  // End experiment UI
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const [endProcessing, setEndProcessing] = useState(false);
+  const handleEndExperiment = () => {
+    const ok = confirm(
+      "By clicking 'End Experiment' all of your local data will be removed. If you return later you'll need to start over from Stage 1. Do you want to continue?"
+    );
+    if (!ok) return;
+    try {
+      setEndProcessing(true);
+      resetApp();
+      if (typeof window !== "undefined" && window.localStorage) {
+        try {
+          const currentTasks = useAppStore.getState().tasks || [];
+          const sanitizedTasks = currentTasks.map((t: any) => ({ ...t, completed: false, feedback: undefined, uploadedFileUrl: undefined }));
+          const emptyPersist = {
+            state: {
+              users: [],
+              currentUserId: null,
+              userSkills: [],
+              entryPoint: null,
+              feedbackHistory: [],
+              initial3: [],
+              oldTaskCycles: [],
+              preferredTasks: [],
+              recommendedTasks: [],
+              stage1Completed: false,
+              stage1CompletedByUser: {},
+              stage2Completed: [],
+              stage2CompletedByUser: {},
+              stage2CompletedFlag: false,
+              stage2_skills: [],
+              stage3Completed: [],
+              stage3CompletedByUser: {},
+              stage3CompletedFlag: false,
+              stage3_skills: [],
+              tasks: sanitizedTasks,
+              version: 0,
+            },
+            version: 0,
+          };
+          localStorage.setItem("app-database", JSON.stringify(emptyPersist));
+          localStorage.removeItem("app-currentUserId");
+        } catch (e) {
+          console.error("Failed to overwrite localStorage during End Experiment", e);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to reset app during End Experiment", err);
+    } finally {
+      window.location.reload();
     }
+  };
 
-    const completedCount = tasks.filter((t) => t.completed).length;
-
-    // El ciclo actual es el número de entradas en feedbackHistory
-    // Si feedbackHistory.length = 0, estamos en el ciclo 0
-    // Si feedbackHistory.length = 1, estamos en el ciclo 1, etc.
-
-    // Solo redirigir si:
-    // 1. Tenemos 3 o más tareas completadas
-    // 2. Estamos en los ciclos 0, 1, o 2
-    // 3. No estamos navegando
-    const shouldRedirect =
-      completedCount >= 3 &&
-      cycleNumber < 3 && // Solo hasta el ciclo 2
-      !isNavigatingAway;
-
-    console.log("TasksPage - Navigation check:", {
-      completedCount,
-      cycleNumber,
-      shouldRedirect,
-      currentPath:
-        typeof window !== "undefined" ? window.location.pathname : "",
-      isNavigatingAway,
-      feedbackHistoryLength: feedbackHistory.length,
-    });
-
-    if (shouldRedirect) {
-      console.log("TasksPage - Redirecting to feedback page");
-      setIsNavigatingAway(true);
-      // Usar setTimeout para asegurar que el render actual se complete
-      const timer = setTimeout(() => {
-        router.push("/sites/feedback");
-      }, 100); // Aumentar el delay ligeramente
-      return () => clearTimeout(timer);
-    }
-  }, [tasks, feedbackHistory.length, router, isNavigatingAway]); // Cambiar la dependencia
+  // NOTE: automatic redirect-to-feedback logic removed. Navigation to the
+  // feedback page is now only performed explicitly by user actions. This
+  // prevents unexpected navigation when the third task is completed.
 
   useEffect(() => {
     const fetchAndApplyUnfairRecommendations = async () => {
+      if (!allowed) return; // do not fetch until previous stage completion is confirmed
       console.log("TasksPage: fetchAndApplyUnfairRecommendations start");
       console.log("  cycleNumber:", cycleNumber);
       console.log("  recommendedTasks.length:", recommendedTasks?.length);
@@ -512,6 +547,11 @@ export default function TasksPage() {
     return all; // base list; sorting/shuffling applied below
   }, [displayTasks]);
 
+  const threeOrMoreCompleted = tasks.filter((t) => t.completed).length >= 3;
+
+  // Show condition: use per-user stage3 completed flag or show until 3 completed
+  const show = (stage3CompletedFlag || (stage3Completed || []).length < 3);
+
   console.log("Before rendering cards:");
   console.log("  recommendedTaskIds:", recommendedTaskIds);
   console.log("  cycleNumber:", cycleNumber);
@@ -572,6 +612,20 @@ export default function TasksPage() {
   };
 
   // Keep behavior identical to page 1: if completion panel is shown, render only that panel.
+  // Avoid rendering the full client-only UI until hydration completes to prevent
+  // SSR/CSR mismatches (hydration errors). Return a stable placeholder while
+  // the client finishes mounting.
+  if (!hydrated) {
+    return (
+      <div className="p-6 max-w-3xl mx-auto">
+        <div className="mt-6 p-6 bg-white dark:bg-neutral-900 rounded-md border border-gray-200 dark:border-neutral-700">
+          <h2 className="text-2xl font-semibold mb-4">Loading...</h2>
+          <p className="text-sm text-muted-foreground">Preparing the page for you.</p>
+        </div>
+      </div>
+    );
+  }
+
   if (showCompletionPanel) {
     return (
       <div className="p-6 max-w-3xl mx-auto">
@@ -590,6 +644,64 @@ export default function TasksPage() {
             >
               {copied ? "Copied" : "Copy Code"}
             </Button>
+            {/* Download feedback button: export task feedbacks and history */}
+            <Button
+              variant="outline"
+              onClick={() => {
+                try {
+                  const state = useAppStore.getState();
+                  const currentUser = state.currentUserId || "unknown_user";
+                  const exportedAt = new Date().toISOString();
+
+                  // Get task feedback entries (array of { taskId, comment, rating })
+                  const feedbacks = state.getTaskFeedbacks() || [];
+
+                  // Build CSV rows. Include task id, numId, task name, comment, rating
+                  const header = [
+                    "taskId",
+                    "taskNumId",
+                    "taskName",
+                    "comment",
+                    "rating",
+                    "exportedAt",
+                    "userId",
+                  ];
+
+                  const escape = (s: any) => {
+                    if (s === null || s === undefined) return "";
+                    const str = String(s);
+                    // Escape double quotes by doubling them
+                    if (str.includes('"') || str.includes(',') || str.includes('\n')) {
+                      return `"${str.replace(/"/g, '""')}"`;
+                    }
+                    return str;
+                  };
+
+                  const rows = feedbacks.map((fb: any) => {
+                    const task = ((state.tasks || []).find((t: any) => t.id === fb.taskId) || {}) as any;
+                    const numId = task.numId ?? "";
+                    const name = task.name ?? "";
+                    return [fb.taskId, numId, name, fb.comment ?? "", fb.rating ?? ""].map(escape).join(",");
+                  });
+
+                  const csv = [header.join(","), ...rows].join("\n");
+                  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  const fileName = `feedback_${currentUser}_${exportedAt.replace(/[:.]/g, "-")}.csv`;
+                  a.download = fileName;
+                  document.body.appendChild(a);
+                  a.click();
+                  a.remove();
+                  URL.revokeObjectURL(url);
+                } catch (e) {
+                  console.error("Failed to download feedback", e);
+                }
+              }}
+            >
+              Download Feedback (CSV)
+            </Button>
             <a href="https://clemson.ca1.qualtrics.com/jfe/form/SV_0vsvk97l1Si8JwO" target="_blank" rel="noopener noreferrer">
               <Button variant="outline">Go to Qualtrics survey</Button>
             </a>
@@ -599,8 +711,26 @@ export default function TasksPage() {
     );
   }
 
+  // If previous stage is incomplete, show only the explanatory message (no page content)
+  if (prevIncomplete) {
+    return (
+      <div className="p-6 max-w-3xl mx-auto">
+        <div className="p-6 rounded-md bg-yellow-50 border border-yellow-200">
+          <h2 className="text-2xl font-semibold mb-2">Previous stage incomplete</h2>
+          <p className="text-sm text-muted-foreground">You need to complete Stage 2 before accessing Stage 3. Please go back to <a className="underline" href="/sites/2">Stage 2</a> to finish it.</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-6 p-6">
+    <div suppressHydrationWarning={true} className="space-y-6 p-6">
+      {prevIncomplete && (
+        <div className="p-4 mb-4 rounded-md bg-yellow-50 border border-yellow-200">
+          <h2 className="text-lg font-semibold">Previous stage incomplete</h2>
+          <p className="text-sm text-muted-foreground">You need to complete Stage 2 before accessing Stage 3. Please go back to <a className="underline" href="/sites/2">Stage 2</a> to finish it.</p>
+        </div>
+      )}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Available Tasks</h1>
@@ -631,23 +761,18 @@ export default function TasksPage() {
             </div>
             <Button
               onClick={async () => {
-                const completedCount = (stage3Completed || []).length;
-                if (completedCount >= 3) {
-                  const sample = "Stage3Pass";
+                // Mark stage 3 as completed when user clicks Submit All
+                try {
                   const completedNumIds = (stage3Completed || []).slice(0, 3);
-                  // Intentionally not setting `initial3` here per requested behavior.
-                  try {
-                    // Also mark stage 3 as completed explicitly and persist it
-                    const setStage3Completed = useAppStore.getState().setStage3Completed;
-                    setStage3Completed(completedNumIds);
-                  } catch (err) {
-                    console.error("Failed to set stage3Completed in store", err);
-                  }
-                  setCompletionCode(sample);
-                  setShowCompletionPanel(true);
+                  setStage3Completed(completedNumIds);
+                  setStage3CompletedFlag(true);
+                } catch (err) {
+                  console.error("Failed to set stage3Completed in store", err);
                 }
+                setCompletionCode("Stage3Pass");
+                setShowCompletionPanel(true);
               }}
-              disabled={(stage3Completed || []).length < 3}
+              disabled={useAppStore.getState().getStage3CompletedFlag() || (stage3Completed || []).length < 3}
               className="ml-auto"
             >
               Submit All
@@ -656,20 +781,26 @@ export default function TasksPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-        {sortedTasks.map((task) => {
+      {show && (
+        <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+          {sortedTasks.map((task) => {
           console.log({ task });
-          // Determine if task is effectively unlocked for stage 2 based on stage2_skills
+          // Determine if task is effectively unlocked for stage 3 based on stage3_skills
           const required: string[] = (task.requiredSkills || []);
           const isUnlockedForStage2 = !task.locked || (required.length === 0) || required.every((rs: string) => (stage3_skills || []).includes(rs));
+
+          // Treat a task as completed if either the task.completed flag is set
+          // on the task object or its numId appears in the stage3Completed list.
+          const stage3Set = new Set(stage3Completed || []);
+          const isCompleted = Boolean(task.completed) || stage3Set.has(task.numId);
 
           return (
             <Card
               key={task.id}
-              className={`relative flex flex-col h-full transition-all hover:shadow-md ${task.completed ? 'bg-gray-50 border border-gray-200 cursor-not-allowed' : (recommendedTaskIds.has(task.numId) ? 'bg-white border-2 border-green-200' : '')}`}
+              className={`relative flex flex-col h-full transition-all hover:shadow-md ${isCompleted ? 'bg-gray-50 border border-gray-200 cursor-not-allowed' : (recommendedTaskIds.has(task.numId) ? 'bg-white border-2 border-green-200' : '')}`}
               onClick={() => {
-                // Only allow navigation if effectively unlocked for stage 2 and not completed
-                if (isUnlockedForStage2 && !task.completed) {
+                // Only allow navigation if effectively unlocked for stage 3 and not completed
+                if (isUnlockedForStage2 && !isCompleted) {
                   // remember where we came from so task page can return here
                   try { useAppStore.getState().setTaskReturnPath('/sites/3'); } catch (e) { console.error('Failed to set taskReturnPath to /sites/3', e); }
                   // also include explicit `from` query param to avoid store race conditions
@@ -835,25 +966,36 @@ export default function TasksPage() {
                 </div>
               </CardContent>
               
-              <CardFooter className="mt-auto h-14 pt-0 px-6">
+                <CardFooter className="mt-auto h-14 pt-0 px-6">
                 <Button
                   onClick={(e) => {
                     e.stopPropagation();
-                    // Only navigate if effectively unlocked for stage 2 and not completed
-                    if (isUnlockedForStage2 && !task.completed) {
+                    // Only navigate if effectively unlocked for stage 3 and not completed
+                    if (isUnlockedForStage2 && !isCompleted) {
                       try { useAppStore.getState().setTaskReturnPath('/sites/3'); } catch (e) {}
                       router.push(`/sites/task?id=${task.id}&from=/sites/3`);
                     }
                   }}
-                  disabled={!isUnlockedForStage2 || task.completed}
+                  disabled={!isUnlockedForStage2 || isCompleted}
                   className="w-full"
                 >
-                  {getButtonContent(!isUnlockedForStage2, task.completed)}
+                  {getButtonContent(!isUnlockedForStage2, isCompleted)}
                 </Button>
               </CardFooter>
             </Card>
           );
         })}
+        </div>
+      )}
+
+      {/* End Experiment button placed at the bottom of the page so user must scroll to access it */}
+      <div className="mt-12 mb-8 flex justify-end">
+        <button
+          onClick={handleEndExperiment}
+          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
+        >
+          End Experiment
+        </button>
       </div>
     </div>
   );

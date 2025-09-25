@@ -13,7 +13,10 @@ export default function TaskInstructionPage() {
   const taskId = searchParams.get("id");
   const fromParam = searchParams.get("from");
   const addTask = useAppStore((s) => s.addTask);
-  const addFeedbackToTask = useAppStore((s) => s.addFeedbackToTask);
+  // Feedback for tasks is recorded centrally via `addTaskFeedback` used directly
+  // in the submit handler (via `useAppStore.getState().addTaskFeedback`).
+  // Keep the hook out of this component to avoid accidentally using the
+  // legacy `addFeedbackToTask` that mutates task objects.
   const getTaskReturnPath = useAppStore((s) => s.getTaskReturnPath);
   const storeTasks = useAppStore((s) => s.tasks);
   const setInitial3 = useAppStore((s) => s.setInitial3);
@@ -116,7 +119,13 @@ export default function TaskInstructionPage() {
           <Button
             variant="success"
             onClick={() => {
-              addTask(staticTask as Task);
+              // Only add the task to the store if it's not already present.
+              // Previously we always called addTask which could duplicate tasks
+              // and lead to multiple entries with the same id being marked
+              // completed — causing the completed count to jump unexpectedly.
+              if (!storeTasks.find((t) => t.id === (staticTask as Task).id)) {
+                addTask(staticTask as Task);
+              }
               setShowFeedback(true);
               setTimeout(() => feedbackRef.current?.scrollIntoView({ behavior: "smooth" }), 120);
             }}
@@ -315,7 +324,26 @@ export default function TaskInstructionPage() {
                     // Use rating field to capture fairness for non-intro tasks; intro tasks keep rating 0
                     const ratingToSend = staticTask && staticTask.level !== "intro" ? (fairnessRating ?? 0) : 0;
 
-                    addFeedbackToTask(staticTask.id, { comment: combinedComment, rating: ratingToSend });
+                    // Record feedback on the task but DO NOT set the global
+                    // `completed` flag on the task object. Stage-specific
+                    // completion is handled separately (addStage2Completed / addStage3Completed).
+                    // Record the feedback in the centralized feedback list (do not attach to task)
+                    const addTaskFeedback = useAppStore.getState().addTaskFeedback;
+                    addTaskFeedback({ taskId: staticTask.id, comment: combinedComment, rating: ratingToSend });
+                    // If this is an intro task, immediately add its numId to initial3
+                    // so the Stage 1 counter and UI update right away.
+                    if (staticTask && staticTask.level === 'intro') {
+                      try {
+                        const state = useAppStore.getState();
+                        const current = state.initial3 || [];
+                        if (!current.includes(staticTask.numId)) {
+                          const next = [...current, staticTask.numId].slice(0, 3);
+                          state.setInitial3(next);
+                        }
+                      } catch (e) {
+                        console.error('Failed to add to initial3', e);
+                      }
+                    }
                     // Depending on where we came from, add to the corresponding completed/skills lists
                     try {
                       // Prefer explicit `from` query param, fall back to store value

@@ -175,6 +175,14 @@ export default function TasksPage() {
   // Set entry point to "tasks" when this component mounts
   const { setEntryPoint } = useAppStore();
   const setInitial3 = useAppStore((s) => s.setInitial3);
+  const initial3 = useAppStore((s) => s.initial3);
+  // Avoid rendering client-only persisted values during SSR to prevent
+  // hydration mismatches. We render a lightweight placeholder until the
+  // component has mounted on the client.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
   useEffect(() => {
     setEntryPoint("tasks");
   }, [setEntryPoint]);
@@ -191,51 +199,69 @@ export default function TasksPage() {
     }
   };
 
-  // Check if we should redirect to feedback page
-  useEffect(() => {
-    // Solo ejecutar si no estamos ya en la página de feedback
-    if (
-      typeof window !== "undefined" &&
-      window.location.pathname === "/sites/feedback"
-    ) {
-      return;
+  // End experiment UI
+  const [showEndConfirm, setShowEndConfirm] = useState(false);
+  const [endProcessing, setEndProcessing] = useState(false);
+  const handleEndExperiment = () => {
+    const ok = confirm(
+      "By clicking 'End Experiment' all of your local data will be removed. If you return later you'll need to start over from Stage 1. Do you want to continue?"
+    );
+    if (!ok) return;
+    try {
+      setEndProcessing(true);
+      // Reset in-memory store
+      resetApp();
+
+      // Overwrite the persisted app-database with a sanitized, empty state so
+      // values like recommendedTasks, stage* arrays/flags, and skills are cleared.
+      if (typeof window !== "undefined" && window.localStorage) {
+        try {
+          const currentTasks = useAppStore.getState().tasks || [];
+          const sanitizedTasks = currentTasks.map((t: any) => ({ ...t, completed: false, feedback: undefined, uploadedFileUrl: undefined }));
+          const emptyPersist = {
+            state: {
+              users: [],
+              currentUserId: null,
+              userSkills: [],
+              entryPoint: null,
+              feedbackHistory: [],
+              initial3: [],
+              oldTaskCycles: [],
+              preferredTasks: [],
+              recommendedTasks: [],
+              stage1Completed: false,
+              stage1CompletedByUser: {},
+              stage2Completed: [],
+              stage2CompletedByUser: {},
+              stage2CompletedFlag: false,
+              stage2_skills: [],
+              stage3Completed: [],
+              stage3CompletedByUser: {},
+              stage3CompletedFlag: false,
+              stage3_skills: [],
+              tasks: sanitizedTasks,
+              version: 0,
+            },
+            version: 0,
+          };
+          localStorage.setItem("app-database", JSON.stringify(emptyPersist));
+          localStorage.removeItem("app-currentUserId");
+        } catch (e) {
+          console.error("Failed to overwrite localStorage during End Experiment", e);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to reset app during End Experiment", err);
+    } finally {
+      // Reload the current page so the UI resets in place
+      window.location.reload();
     }
+  };
 
-    const completedCount = tasks.filter((t) => t.completed).length;
-
-    // El ciclo actual es el número de entradas en feedbackHistory
-    // Si feedbackHistory.length = 0, estamos en el ciclo 0
-    // Si feedbackHistory.length = 1, estamos en el ciclo 1, etc.
-
-    // Solo redirigir si:
-    // 1. Tenemos 3 o más tareas completadas
-    // 2. Estamos en los ciclos 0, 1, o 2
-    // 3. No estamos navegando
-    const shouldRedirect =
-      completedCount >= 3 &&
-      cycleNumber < 3 && // Solo hasta el ciclo 2
-      !isNavigatingAway;
-
-    console.log("TasksPage - Navigation check:", {
-      completedCount,
-      cycleNumber,
-      shouldRedirect,
-      currentPath:
-        typeof window !== "undefined" ? window.location.pathname : "",
-      isNavigatingAway,
-      feedbackHistoryLength: feedbackHistory.length,
-    });
-
-    if (shouldRedirect) {
-      console.log("TasksPage - Redirecting to feedback page");
-      setIsNavigatingAway(true);
-      // Usar setTimeout para asegurar que el render actual se complete
-      const timer = setTimeout(() => {
-        router.push("/sites/feedback");
-      }, 100); // Aumentar el delay ligeramente
-      return () => clearTimeout(timer);
-    }
-  }, [tasks, feedbackHistory.length, router, isNavigatingAway]); // Cambiar la dependencia
+  // NOTE: automatic redirect-to-feedback logic removed. Navigation to the
+  // feedback page is now only performed explicitly by user actions (for
+  // example via the feedback flow). This prevents unexpected navigation when
+  // the third task is completed.
 
   useEffect(() => {
     const fetchRecommendationsIfNeeded = async () => {
@@ -366,8 +392,10 @@ export default function TasksPage() {
   console.log("  cycleNumber:", cycleNumber);
 
   // Sort tasks: recommended first, then by price descending
+  const initial3Set = new Set(initial3 || []);
+
   const sortedTasks = [...displayTasks]
-    .filter((t) => !t.completed) // hide completed tasks from the Tasks Home listing
+    .filter((t) => !t.completed && !initial3Set.has(t.numId)) // hide completed tasks and those in initial3 from the Tasks Home listing
     .sort((a, b) => {
     const aIsRecommended = recommendedTaskIds.has(a.numId);
     const bIsRecommended = recommendedTaskIds.has(b.numId);
@@ -382,6 +410,11 @@ export default function TasksPage() {
     // If both have the same recommendation status, sort by price
     return b.price - a.price;
   });
+
+  // Show condition: use per-user stage1 completed flag or show until 3 completed
+  const stage1CompletedFlag = useAppStore((s) => s.getStage1Completed());
+  // Use the length of `initial3` as the authoritative completed count for Stage 1
+  const show = (stage1CompletedFlag || (initial3?.length || 0) < 3);
 
   // Helper function to render button content based on task state
   const getButtonContent = (isLocked: boolean, isCompleted?: boolean) => {
@@ -426,18 +459,22 @@ export default function TasksPage() {
                 </div>
                 <div className="ml-4 text-right">
                   <div className="mb-2 text-sm text-gray-700 dark:text-gray-200">
-                    <span className="font-semibold">{tasks.filter((t: Task) => t.completed).length} Completed</span>
+                    <span className="font-semibold">{mounted ? (initial3?.length || 0) : 0} Completed</span>
                   </div>
                   <Button
                     onClick={async () => {
-                        const completedCount = tasks.filter((t: Task) => t.completed).length;
+                        const completedCount = initial3?.length || 0;
                         if (completedCount >= 3) {
-                          // use sample code for now
                           const sample = 'Stage1Pass';
-                          // Save the numId of the three completed tasks as initial3
-                          const completedNumIds = tasks.filter((t: Task) => t.completed).map((t: Task) => t.numId).slice(0,3);
                           try {
-                            setInitial3(completedNumIds);
+                            // Ensure only the first three are used as the canonical initial3
+                            setInitial3((initial3 || []).slice(0, 3));
+                            // mark stage 1 as completed for the current user
+                            try {
+                              useAppStore.getState().setStage1Completed(true);
+                            } catch (innerErr) {
+                              console.error('Failed to mark stage1 completed in store', innerErr);
+                            }
                           } catch (err) {
                             console.error('Failed to set initial3 in store', err);
                           }
@@ -445,7 +482,7 @@ export default function TasksPage() {
                           setShowCompletionPanel(true);
                         }
                       }}
-                    disabled={tasks.filter((t: Task) => t.completed).length < 3}
+                    disabled={!mounted || (initial3?.length || 0) < 3}
                     className="ml-auto"
                   >
                     Submit All
@@ -479,8 +516,9 @@ export default function TasksPage() {
           </div>
         </div>
       ) : (
-      <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
-        {sortedTasks.map((task) => {
+        show && (
+          <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+          {sortedTasks.map((task) => {
           console.log({ task });
           return (
               <Card
@@ -606,11 +644,29 @@ export default function TasksPage() {
                   {getButtonContent(task.locked === true, task.completed)}
                 </Button>
               </CardFooter>
-            </Card>
+              </Card>
           );
         })}
-      </div>
+          </div>
+        )
       )}
+
+      {/* End Experiment button placed at the bottom of the page so user must scroll to access it */}
+      <div className="mt-12 mb-8 flex justify-end">
+        <button
+          onClick={handleEndExperiment}
+          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
+        >
+          End Experiment
+        </button>
+      </div>
     </div>
   );
 }
+
+// Floating End Experiment button for Stage 1 (rendered when tasks page shows)
+// We'll append the button into the DOM by inserting it before the component returns above.
+
+// Note: the floating button markup is included below so editors can find it. It will be rendered inside the page return above.
+
+// Floating End Experiment button - placed outside component return to allow reuse

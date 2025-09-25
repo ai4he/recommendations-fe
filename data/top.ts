@@ -30,7 +30,7 @@ export const topTasks = [
   numQuestions: 30,
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
-  requires_skills: ["survey_response", "medical_tasks"],
+  requires_skills: ["survey_response", "medical"],
   fairness: "top"
 },
 {

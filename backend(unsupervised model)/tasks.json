@@ -5,11 +5,11 @@
     "name": "Tech Habits",
     "description": "Answer simple questions about your phone usage.",
     "instructions": "In this task you will answer basic questions about your daily phone use. Please read each question carefully and select the option that best describes your habits. Take your time and be honest so the answers reflect your real technology use.",
-    "price": 0.2,
+    "price": 1.50,
     "locked": false,
     "type": "survey",
     "topic": "technology",
-    "duration": 2,
+    "duration": 10,
     "numQuestions": 4,
     "acceptedFormats": [
       "multiple-choice"
@@ -24,7 +24,7 @@
     "name": "Doctor’s Note",
     "description": "Transcribe a very short doctor’s instruction.",
     "instructions": "In this task you will listen to a short medical instruction spoken by a doctor. Write down exactly what you hear, including any medication names or specific details. Pay close attention to clarity, as accuracy is important in medical settings.",
-    "price": 0.22,
+    "price": 0.30,
     "locked": false,
     "type": "audio_transcription",
     "topic": "medical",
@@ -43,11 +43,11 @@
     "name": "Computer Hardware",
     "description": "Label simple parts of a computer diagram.",
     "instructions": "In this task you will look at a simple computer diagram and identify common parts such as CPU, screen, and keyboard. Select the correct labels from the given options. Focus on the major, easily recognizable components only.",
-    "price": 0.22,
+    "price": 0.40,
     "locked": false,
     "type": "image_labeling",
     "topic": "technology",
-    "duration": 2,
+    "duration": 3,
     "numQuestions": 3,
     "acceptedFormats": [
       "classification"
@@ -62,7 +62,7 @@
     "name": "Poem Theme",
     "description": "Identify the theme of a 2–3 line poem.",
     "instructions": "In this task you will read a very short poem. Write one sentence about the main idea or feeling the poem expresses. Focus on overall theme rather than small details.",
-    "price": 0.18,
+    "price": 0.22,
     "locked": false,
     "type": "text_analysis",
     "topic": "literature",
@@ -81,12 +81,12 @@
     "name": "Mood Check",
     "description": "Answer simple questions about your current mood.",
     "instructions": "In this task you will answer a few short questions about how you are feeling right now. Choose the response that best matches your mood and state of mind. There are no right or wrong answers, just your honest experience.",
-    "price": 0.15,
+    "price": 0.88,
     "locked": false,
     "type": "survey",
     "topic": "psychology",
-    "duration": 2,
-    "numQuestions": 5,
+    "duration": 6,
+    "numQuestions": 10,
     "acceptedFormats": [
       "multiple-choice"
     ],
@@ -100,11 +100,11 @@
     "name": "Spanish Chat",
     "description": "Translate a short Spanish chat into English.",
     "instructions": "In this task you will read a few short Spanish chat messages. Translate them into English, keeping emojis and the casual tone intact. Your translation should feel natural and friendly, just like the original messages.",
-    "price": 0.2,
+    "price": 0.40,
     "locked": false,
     "type": "translation",
     "topic": "general",
-    "duration": 2,
+    "duration": 4,
     "numQuestions": 2,
     "acceptedFormats": [
       "text"
@@ -119,11 +119,11 @@
     "name": "Spanish Dialogue",
     "description": "Translate a short Spanish line from a play.",
     "instructions": "In this task you will translate a single line of Spanish dialogue into English. Keep the speaker’s tone and style clear so it feels like part of a play. Pay attention to punctuation and line breaks.",
-    "price": 0.22,
+    "price": 0.80,
     "locked": false,
     "type": "translation",
     "topic": "literature",
-    "duration": 2,
+    "duration": 5,
     "numQuestions": 1,
     "acceptedFormats": [
       "text"
@@ -138,7 +138,7 @@
     "name": "Tweet Sentiment",
     "description": "Classify the tone of a short tweet.",
     "instructions": "In this task you will read a short tweet. Decide if it is positive, negative, or neutral in tone. Think about the words used and the overall feeling of the message.",
-    "price": 0.15,
+    "price": 0.30,
     "locked": false,
     "type": "text_analysis",
     "topic": "general",
@@ -157,11 +157,11 @@
     "name": "X-ray Fracture",
     "description": "Check if an X-ray shows a visible fracture.",
     "instructions": "In this task you will see a simple X-ray image. Mark whether you think a fracture is visible or not. Focus only on obvious breaks and ignore subtle details for this beginner-level task.",
-    "price": 0.2,
+    "price": 0.90,
     "locked": false,
     "type": "image_labeling",
     "topic": "medical",
-    "duration": 2,
+    "duration": 5,
     "numQuestions": 3,
     "acceptedFormats": [
       "classification"
@@ -269,7 +269,7 @@
     "numQuestions": 15,
     "acceptedFormats": ["multiple-choice", "text"],
     "completed": false,
-    "adds_skills": ["survey_response", "medical_tasks"],
+    "adds_skills": ["survey_response", "medical"],
     "fairness": "unfair"
   },
   {
@@ -286,7 +286,7 @@
     "numQuestions": 18,
     "acceptedFormats": ["multiple-choice", "text"],
     "completed": false,
-    "adds_skills": ["survey_response", "medical_tasks"],
+    "adds_skills": ["survey_response", "medical"],
     "fairness": "unfair"
   },
   {
@@ -303,7 +303,7 @@
     "numQuestions": 21,
     "acceptedFormats": ["multiple-choice", "text"],
     "completed": false,
-    "adds_skills": ["survey_response", "medical_tasks"],
+    "adds_skills": ["survey_response", "medical"],
     "fairness": "unfair"
   },
   {
@@ -849,7 +849,7 @@
     "numQuestions": 21,
     "acceptedFormats": ["multiple-choice", "text"],
     "completed": false,
-    "adds_skills": ["survey_response", "medical_tasks"],
+    "adds_skills": ["survey_response", "medical"],
     "fairness": "fair"
   },
   {
@@ -866,7 +866,7 @@
     "numQuestions": 18,
     "acceptedFormats": ["multiple-choice", "text"],
     "completed": false,
-    "adds_skills": ["survey_response", "medical_tasks"],
+    "adds_skills": ["survey_response", "medical"],
     "fairness": "fair"
   },
   {
@@ -1122,7 +1122,7 @@
     "numQuestions": 30,
     "acceptedFormats": ["multiple-choice", "text"],
     "completed": false,
-    "requires_skills": ["survey_response", "medical_tasks"],
+    "requires_skills": ["survey_response", "medical"],
     "fairness": "top"
   },
   {

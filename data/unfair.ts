@@ -98,7 +98,7 @@ export const unfairTasks = [
   numQuestions: 15,
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
-  adds_skills: ["survey_response", "medical_tasks"],
+  adds_skills: ["survey_response", "medical"],
   fairness: "unfair"
 },
 {
@@ -115,7 +115,7 @@ export const unfairTasks = [
   numQuestions: 18,
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
-  adds_skills: ["survey_response", "medical_tasks"],
+  adds_skills: ["survey_response", "medical"],
   fairness: "unfair"
 },
 {
@@ -132,7 +132,7 @@ export const unfairTasks = [
   numQuestions: 21,
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
-  adds_skills: ["survey_response", "medical_tasks"],
+  adds_skills: ["survey_response", "medical"],
   fairness: "unfair"
 },
 {

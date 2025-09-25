@@ -68,6 +68,7 @@ export const TaskSchema = z.object({
 // ──────────────────────────────────────────────────────────────────────────────
 // 2. Tipos TypeScript inferidos a partir de los schemas Zod
 // ──────────────────────────────────────────────────────────────────────────────
+
 export type User = z.infer<typeof UserSchema>;
 export type Task = z.infer<typeof TaskSchema>;
 
@@ -109,6 +110,9 @@ export type RecommendationResult = {
 // ──────────────────────────────────────────────────────────────────────────────
 type AppStore = {
   users: User[];
+  // Active signed-in user id (Prolific ID)
+  currentUserId: string | null;
+  setCurrentUserId: (id: string | null) => void;
   tasks: Task[];
   oldTaskCycles: Task[][];
   feedbackHistory: {
@@ -130,6 +134,14 @@ type AppStore = {
     submissionType: "file" | "text"
   ) => void;
   addFeedbackToTask: (
+    taskId: string,
+    feedback: { comment: string; rating: number }
+  ) => void;
+  // Add feedback without setting the global `completed` flag on the task.
+  // This records the feedback and unlocks dependents, but keeps the task
+  // object's `completed` property untouched. Use this from the task page so
+  // that completion is tracked only in stage-specific completed arrays.
+  addFeedbackWithoutMarkingCompleted: (
     taskId: string,
     feedback: { comment: string; rating: number }
   ) => void;
@@ -158,6 +170,12 @@ type AppStore = {
   setInitial3: (ids: number[]) => void;
   getInitial3: () => number[];
 
+  // Stage 1 completion flag (per user)
+  stage1Completed: boolean;
+  stage1CompletedByUser: Record<string, boolean>;
+  setStage1Completed: (completed: boolean) => void;
+  getStage1Completed: () => boolean;
+
   preferredTasks: number[];
   getPreferredTasks: () => number[];
   setPreferredTasks: (ids: number[]) => void;
@@ -176,6 +194,11 @@ type AppStore = {
   getCurrentCycle: () => number;
   // Stage 2 specific completed list and helpers
   stage2Completed: number[];
+  // Stage 2 completion flag (per user)
+  stage2CompletedFlag: boolean;
+  stage2CompletedByUser: Record<string, boolean>;
+  setStage2CompletedFlag: (completed: boolean) => void;
+  getStage2CompletedFlag: () => boolean;
   addStage2Completed: (numId: number) => void;
   setStage2Completed: (ids: number[]) => void;
   getStage2Completed: () => number[];
@@ -186,6 +209,11 @@ type AppStore = {
   getStage2Skills: () => string[];
   // Stage 3 specific completed list and helpers (separate from stage 2)
   stage3Completed: number[];
+  // Stage 3 completion flag (per user)
+  stage3CompletedFlag: boolean;
+  stage3CompletedByUser: Record<string, boolean>;
+  setStage3CompletedFlag: (completed: boolean) => void;
+  getStage3CompletedFlag: () => boolean;
   addStage3Completed: (numId: number) => void;
   setStage3Completed: (ids: number[]) => void;
   getStage3Completed: () => number[];
@@ -194,6 +222,11 @@ type AppStore = {
   addStage3Skills: (skills: string[]) => void;
   addStage3Skill: (skill: string) => void;
   getStage3Skills: () => string[];
+  // Centralized list of task feedback entries (separate from Task objects)
+  taskFeedbacks: FeedbackEntry[];
+  addTaskFeedback: (entry: FeedbackEntry) => void;
+  getTaskFeedbacks: () => FeedbackEntry[];
+  clearTaskFeedbacks: () => void;
 };
 
 export const useAppStore = create<AppStore>()(
@@ -203,6 +236,12 @@ export const useAppStore = create<AppStore>()(
       // Estado inicial
       // ──────────────────────────────────────────────────────────────────────────
       users: [],
+      // initialize from localStorage if available so the selected user is
+      // persisted across tabs on the same device/browser profile.
+      currentUserId:
+        typeof window !== "undefined"
+          ? localStorage.getItem("app-currentUserId")
+          : null,
       userSkills: [],
 
       tasks: [
@@ -318,7 +357,31 @@ export const useAppStore = create<AppStore>()(
       oldTaskCycles: [],
       feedbackHistory: [],
 
+  // Centralized task feedback list (keeps feedback separate from task objects)
+  taskFeedbacks: [],
+
       recommendedTasks: [],
+
+      // Stage 1 completion (legacy top-level flag and per-user map)
+      stage1Completed: false,
+      stage1CompletedByUser: {},
+      setStage1Completed: (completed: boolean) =>
+        set((state) => {
+          const userId = state.currentUserId;
+          if (!userId) {
+            // update top-level flag only
+            return { stage1Completed: completed } as any;
+          }
+          const byUser = { ...(state.stage1CompletedByUser || {}) } as Record<string, boolean>;
+          byUser[userId] = completed;
+          return { stage1CompletedByUser: byUser, stage1Completed: completed } as any;
+        }),
+      getStage1Completed: () => {
+        const state = get();
+        const userId = state.currentUserId;
+        if (!userId) return state.stage1Completed || false;
+        return !!state.stage1CompletedByUser?.[userId];
+      },
 
       // ──────────────────────────────────────────────────────────────────────────
       // Acciones para actualizar el estado
@@ -335,6 +398,15 @@ export const useAppStore = create<AppStore>()(
         set((state) => ({
           users: [...state.users, user],
         })),
+
+      // 4.2.b Set the current user ID (Prolific ID) and persist to localStorage
+      setCurrentUserId: (id) => {
+        set({ currentUserId: id });
+        if (typeof window !== "undefined") {
+          if (id === null) localStorage.removeItem("app-currentUserId");
+          else localStorage.setItem("app-currentUserId", id);
+        }
+      },
 
       // 4.3. Agregar una tarea nueva
       addTask: (task) =>
@@ -431,6 +503,35 @@ export const useAppStore = create<AppStore>()(
           // Note: Do not automatically add `adds_skills` to any stage here.
           // Skill additions are handled explicitly by the UI layer so they can
           // be assigned to the proper stage (stage2 vs stage3).
+
+          return { tasks: unlockedTasks } as any;
+        }),
+
+      // 4.7.b Add feedback to a task but do NOT mark the global task.completed flag.
+      // This keeps the task object's `completed` property unchanged so that
+      // the UI's notion of completion (for counts and getTakenTaskIds) is
+      // driven only by the stage-specific completed lists.
+      addFeedbackWithoutMarkingCompleted: (taskId, feedback) =>
+        set((state) => {
+          // Set feedback but do not change `completed` on the task object
+          const updatedTasks = state.tasks.map((task) =>
+            task.id === taskId ? { ...task, feedback } : task
+          );
+
+          // Determine completed task numId for dependency unlocking
+          const completedTask = state.tasks.find((t) => t.id === taskId);
+          const completedNumId = completedTask?.numId?.toString();
+
+          // Unlock tasks that depend on this one (by id or numId)
+          const unlockedTasks = updatedTasks.map((task) => {
+            if (task.locked && (task.dependsOn === taskId || task.dependsOn === completedNumId)) {
+              return { ...task, locked: false };
+            }
+            return task;
+          });
+
+          // Do not merge adds_skills here; skills are added explicitly in the UI when
+          // marking stage2/3 completed lists.
 
           return { tasks: unlockedTasks } as any;
         }),
@@ -573,14 +674,8 @@ export const useAppStore = create<AppStore>()(
             generalFeedback,
           });
 
-          // Build FeedbackEntry array only with tasks that have feedback
-          const taskFeedbacks = state.tasks
-            .filter((t) => t.feedback)
-            .map((t) => ({
-              taskId: t.id,
-              comment: t.feedback!.comment,
-              rating: t.feedback!.rating,
-            }));
+          // Use centralized taskFeedbacks list (we no longer store feedback on task objects)
+          const taskFeedbacks = Array.isArray(state.taskFeedbacks) ? state.taskFeedbacks : [];
 
           const newState = {
             oldTaskCycles: [...state.oldTaskCycles, state.tasks],
@@ -601,8 +696,14 @@ export const useAppStore = create<AppStore>()(
             archivedTasks: state.tasks.length,
           });
 
-          return newState;
+          // Clear centralized task feedbacks after archiving so the next cycle starts fresh
+          return { ...newState, taskFeedbacks: [] } as any;
         }),
+
+      addTaskFeedback: (entry) =>
+        set((state) => ({ taskFeedbacks: [...(state.taskFeedbacks || []), entry] } as any)),
+      getTaskFeedbacks: () => get().taskFeedbacks || [],
+      clearTaskFeedbacks: () => set({ taskFeedbacks: [] } as any),
 
       // stage2Completed is implemented later in the object to avoid duplication
 
@@ -641,25 +742,123 @@ export const useAppStore = create<AppStore>()(
 
       // 4.14. Reset the entire application state to initial values and clear localStorage
       resetApp: () => {
-        // Clear all data from the store, keep users
-        const users = get().users;
-        const tasks = get().tasks;
+        // Clear virtually all runtime state. Preserve only the static task definitions
+        // (but reset their `completed`/feedback fields) to keep the app runnable.
+        const tasks = get().tasks || [];
+
+        // Clear any per-user maps entirely to avoid leaking state between users
+        const emptyByUser: Record<string, boolean> = {};
+
         set({
-          users,
+          // Drop current user so UI shows initial sign-in flow
+          currentUserId: null,
+
+          // Reset tasks but keep dataset definitions (id/numId/etc.)
           tasks: tasks.map((task) => ({
             ...task,
             completed: false,
             feedback: undefined,
             uploadedFileUrl: undefined,
           })),
+
+          // Clear archived cycles and feedback history
           oldTaskCycles: [],
           feedbackHistory: [],
+
+          // Clear user-facing arrays and maps
           userSkills: [],
           recommendedTasks: [],
+          preferredTasks: [],
+
+          // Clear initial selections and per-stage completed lists/flags/maps
+          initial3: [],
+
+          // Stage 1
+          stage1Completed: false,
+          stage1CompletedByUser: emptyByUser,
+
+          // Stage 2
+          stage2Completed: [],
+          stage2CompletedFlag: false,
+          stage2CompletedByUser: emptyByUser,
+          stage2_skills: [],
+
+          // Stage 3
+          stage3Completed: [],
+          stage3CompletedFlag: false,
+          stage3CompletedByUser: emptyByUser,
+          stage3_skills: [],
+
+          // Centralized task feedbacks
+          taskFeedbacks: [],
         });
+
+        // Also overwrite the persisted app-database with a sanitized empty state
+        // so that localStorage reflects cleared arrays/flags. This mirrors what
+        // the page handlers do and prevents stale persisted values.
+        if (typeof window !== "undefined" && window.localStorage) {
+          try {
+            const sanitizedTasks = tasks.map((t: any) => ({
+              ...t,
+              completed: false,
+              feedback: undefined,
+              uploadedFileUrl: undefined,
+            }));
+
+            const emptyPersist = {
+              state: {
+                users: [],
+                currentUserId: null,
+                userSkills: [],
+                entryPoint: null,
+                feedbackHistory: [],
+                initial3: [],
+                oldTaskCycles: [],
+                preferredTasks: [],
+                recommendedTasks: [],
+                stage1Completed: false,
+                stage1CompletedByUser: {},
+                stage2Completed: [],
+                stage2CompletedByUser: {},
+                stage2CompletedFlag: false,
+                stage2_skills: [],
+                stage3Completed: [],
+                stage3CompletedByUser: {},
+                stage3CompletedFlag: false,
+                stage3_skills: [],
+                tasks: sanitizedTasks,
+                version: 0,
+              },
+              version: 0,
+            };
+            localStorage.setItem("app-database", JSON.stringify(emptyPersist));
+            localStorage.removeItem("app-currentUserId");
+          } catch (e) {
+            // ignore errors
+          }
+        }
       },
       // Stage 2 completed list
       stage2Completed: [],
+      // Stage 2 completion flag (legacy top-level flag and per-user map)
+      stage2CompletedFlag: false,
+      stage2CompletedByUser: {},
+      setStage2CompletedFlag: (completed: boolean) =>
+        set((state) => {
+          const userId = state.currentUserId;
+          if (!userId) {
+            return { stage2CompletedFlag: completed } as any;
+          }
+          const byUser = { ...(state.stage2CompletedByUser || {}) } as Record<string, boolean>;
+          byUser[userId] = completed;
+          return { stage2CompletedByUser: byUser, stage2CompletedFlag: completed } as any;
+        }),
+      getStage2CompletedFlag: () => {
+        const state = get();
+        const userId = state.currentUserId;
+        if (!userId) return state.stage2CompletedFlag || false;
+        return !!state.stage2CompletedByUser?.[userId];
+      },
       addStage2Completed: (numId: number) =>
         set((state) => {
           const arr = Array.isArray(state.stage2Completed) ? state.stage2Completed : [];
@@ -687,6 +886,25 @@ export const useAppStore = create<AppStore>()(
 
       // Stage 3 completed list (separate from stage 2)
       stage3Completed: [],
+      // Stage 3 completion flag (legacy top-level flag and per-user map)
+      stage3CompletedFlag: false,
+      stage3CompletedByUser: {},
+      setStage3CompletedFlag: (completed: boolean) =>
+        set((state) => {
+          const userId = state.currentUserId;
+          if (!userId) {
+            return { stage3CompletedFlag: completed } as any;
+          }
+          const byUser = { ...(state.stage3CompletedByUser || {}) } as Record<string, boolean>;
+          byUser[userId] = completed;
+          return { stage3CompletedByUser: byUser, stage3CompletedFlag: completed } as any;
+        }),
+      getStage3CompletedFlag: () => {
+        const state = get();
+        const userId = state.currentUserId;
+        if (!userId) return state.stage3CompletedFlag || false;
+        return !!state.stage3CompletedByUser?.[userId];
+      },
       addStage3Completed: (numId: number) =>
         set((state) => {
           const arr = Array.isArray(state.stage3Completed) ? state.stage3Completed : [];
