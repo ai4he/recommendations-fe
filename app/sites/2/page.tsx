@@ -454,8 +454,10 @@ export default function TasksPage() {
     return all; // base list; sorting/shuffling applied below
   }, [displayTasks]);
 
-  // Show condition requested by user
-  const show = (stage2CompletedFlag || (stage2Completed || []).length < 3);
+  // Show condition requested by user. Guard with `hydrated` so initial
+  // render remains stable between server and client. Until hydrated we
+  // default to showing the content (so SSR/initial client HTML match).
+  const show = hydrated ? (stage2CompletedFlag || (stage2Completed || []).length < 3) : true;
 
   // Prepare final display order: recommended (ordered) first, then the rest shuffled
   const sortedTasks = useMemo(() => {
@@ -580,7 +582,9 @@ export default function TasksPage() {
           </div>
           <div className="ml-4 text-right">
             <div className="mb-2 text-sm text-gray-700 dark:text-gray-200">
-              <span className="font-semibold">{stage2CompletedFlag ? 'Completed' : `${(stage2Completed || []).length} Completed`}</span>
+              {/* Keep server/client HTML stable by not rendering the dynamic
+                  completed text until hydrated. */}
+              <span className="font-semibold">{hydrated ? (stage2CompletedFlag ? 'Completed' : `${(stage2Completed || []).length} Completed`) : ''}</span>
             </div>
             <Button
               onClick={async () => {
@@ -596,7 +600,8 @@ export default function TasksPage() {
                   setCompletionCode("Stage2Pass");
                   setShowCompletionPanel(true);
                 }}
-              disabled={stage2CompletedFlag || (stage2Completed || []).length < 3}
+              // Do not allow submission until client state has been loaded
+              disabled={!hydrated || stage2CompletedFlag || (stage2Completed || []).length < 3}
               className="ml-auto"
             >
               Submit All
@@ -621,7 +626,7 @@ export default function TasksPage() {
           return (
             <Card
               key={task.id}
-              className={`flex flex-col h-full transition-all hover:shadow-md ${isCompleted ? 'bg-gray-50 border border-gray-200 cursor-not-allowed' : (recommendedTaskIds.has(task.numId) ? 'bg-white border-2 border-green-200' : '')}`}
+              className={`flex flex-col h-full transition-all hover:shadow-md ${isCompleted ? 'bg-gray-50 border border-gray-200 cursor-not-allowed' : ((hydrated && recommendedTaskIds.has(task.numId)) ? 'bg-white border-2 border-green-200' : '')}`}
               onClick={() => {
                 // Only allow navigation if effectively unlocked for stage 2 and not completed
                 if (isUnlockedForStage2 && !isCompleted) {
@@ -636,7 +641,8 @@ export default function TasksPage() {
                 <div className="flex justify-between items-start">
                   <CardTitle className="text-lg">{`${toTitleCase(task.type)}: ${toTitleCase(task.name)}`}</CardTitle>
                   <div className="flex flex-wrap gap-2">
-                    {recommendedTaskIds.has(task.numId) && (
+                    {/* Render recommendations only after hydration to keep SSR output stable */}
+                    {hydrated && recommendedTaskIds.has(task.numId) && (
                       <>
                         <span className="inline-flex items-center rounded-full bg-green-50 px-2.5 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
                           Recommended
