@@ -656,13 +656,16 @@ export default function TasksPage() {
                   // Get task feedback entries (array of { taskId, comment, rating })
                   const feedbacks = state.getTaskFeedbacks() || [];
 
-                  // Build CSV rows. Include task id, numId, task name, comment, rating
+                  // Build CSV rows. We now export each question answer in its own
+                  // column (Q1, Q2, Q3) and drop the old `rating` column which
+                  // is not consistently gathered anymore.
                   const header = [
                     "taskId",
                     "taskNumId",
                     "taskName",
-                    "comment",
-                    "rating",
+                    "Q1",
+                    "Q2",
+                    "Q3",
                     "exportedAt",
                     "userId",
                   ];
@@ -677,11 +680,27 @@ export default function TasksPage() {
                     return str;
                   };
 
+                  const parseAnswers = (comment: string) => {
+                    const map: Record<string, string> = {};
+                    if (!comment) return map;
+                    comment.split(/\r?\n/).forEach((line) => {
+                      const m = line.match(/^\s*(Q\d+)\s*:\s*(.*)$/i);
+                      if (m) {
+                        map[m[1].toUpperCase()] = m[2];
+                      }
+                    });
+                    return map;
+                  };
+
                   const rows = feedbacks.map((fb: any) => {
                     const task = ((state.tasks || []).find((t: any) => t.id === fb.taskId) || {}) as any;
                     const numId = task.numId ?? "";
                     const name = task.name ?? "";
-                    return [fb.taskId, numId, name, fb.comment ?? "", fb.rating ?? ""].map(escape).join(",");
+                    const answers = parseAnswers(fb.comment ?? "");
+                    const q1 = answers.Q1 ?? "";
+                    const q2 = answers.Q2 ?? "";
+                    const q3 = answers.Q3 ?? "";
+                    return [fb.taskId, numId, name, q1, q2, q3, exportedAt, currentUser].map(escape).join(",");
                   });
 
                   const csv = [header.join(","), ...rows].join("\n");
