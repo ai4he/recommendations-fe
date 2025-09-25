@@ -227,6 +227,13 @@ type AppStore = {
   addTaskFeedback: (entry: FeedbackEntry) => void;
   getTaskFeedbacks: () => FeedbackEntry[];
   clearTaskFeedbacks: () => void;
+  // New handler to submit structured feedback from the task page.
+  // Accepts answers as a map (Q1/Q2/Q3) and a rating. The handler
+  // persists the answers by composing a labelled comment string and
+  // storing it in the centralized `taskFeedbacks` list. This keeps the
+  // legacy `addTaskFeedback` semantics intact while ensuring structured
+  // answers are saved.
+  submitTaskFeedback: (payload: { taskId: string; rating: number; answers?: Record<string, string | number | null>; comment?: string }) => void;
 };
 
 export const useAppStore = create<AppStore>()(
@@ -702,6 +709,21 @@ export const useAppStore = create<AppStore>()(
 
       addTaskFeedback: (entry) =>
         set((state) => ({ taskFeedbacks: [...(state.taskFeedbacks || []), entry] } as any)),
+      // New structured feedback submitter used by the task page.
+      submitTaskFeedback: (payload) =>
+        set((state) => {
+          const existing = Array.isArray(state.taskFeedbacks) ? state.taskFeedbacks : [];
+          const { taskId, rating, answers, comment } = payload || {} as any;
+          // Compose a labelled multiline comment from answers (Q1/Q2/...)
+          const answersText = answers
+            ? Object.entries(answers)
+                .map(([k, v]) => `${k}: ${v === null || v === undefined || v === "" ? "(none)" : v}`)
+                .join("\n")
+            : "";
+          const finalComment = [comment || "", answersText].filter(Boolean).join("\n\n");
+          const entry = { taskId, comment: finalComment, rating } as any;
+          return { taskFeedbacks: [...existing, entry] } as any;
+        }),
       getTaskFeedbacks: () => get().taskFeedbacks || [],
       clearTaskFeedbacks: () => set({ taskFeedbacks: [] } as any),
 

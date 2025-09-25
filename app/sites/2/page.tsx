@@ -8,15 +8,14 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Recommendation, useAppStore } from "@/hooks/useAppStore";
+import { Recommendation, useAppStore, Task } from "@/hooks/useAppStore";
 import { useRouter } from "next/navigation";
-import { Clock, FileText, Lock, CheckCircle, RotateCcw, DollarSign } from "lucide-react";
+import { Clock, FileText, Lock, CheckCircle, DollarSign } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { initialTasks } from "@/data/initialTasks";
-import { advancedTasks } from "@/data/advancedTasks";
-import { fairTasks } from "@/data/fair";
-import { unfairTasks } from "@/data/unfair";
-import { topTasks } from "@/data/top";
+// static task lists used as sources for recommendations (use the *2 variants)
+import { fairTasks2 as fairTasks } from "@/data/fair2";
+import { unfairTasks2 as unfairTasks } from "@/data/unfair2";
+import { topTasks2 as topTasks } from "@/data/top2";
 
 
 const getTaskTypeIcon = (type: string) => {
@@ -141,7 +140,6 @@ export default function TasksPage() {
   const getInitial3 = useAppStore((s) => s.getInitial3);
   const setRecommendedTasks = useAppStore((state) => state.setRecommendedTasks);
   const userSkills = useAppStore((state) => state.userSkills);
-  const feedbackHistory = useAppStore((state) => state.feedbackHistory);
   const cycleNumber = useAppStore((s) => s.currentCycle);
 
   const router = useRouter();
@@ -149,9 +147,8 @@ export default function TasksPage() {
   const stage2Completed = useAppStore((s) => s.stage2Completed);
   const stage2CompletedFlag = useAppStore((s) => s.getStage2CompletedFlag());
   const setStage2CompletedFlag = useAppStore((s) => s.setStage2CompletedFlag);
-  const addStage2Completed = useAppStore((s) => s.addStage2Completed);
   const setStage2Completed = useAppStore((s) => s.setStage2Completed);
-  const getStage2Completed = useAppStore((s) => s.getStage2Completed);
+  // removed unused stage2 helpers (kept only what's used in this component)
   // Read the actual skills array from the store (not the getter function)
   const stage2_skills = useAppStore((s) => s.stage2_skills || []);
   const [showCompletionPanel, setShowCompletionPanel] = useState(false);
@@ -160,7 +157,6 @@ export default function TasksPage() {
 
   const [isLoadingRecommendations, setIsLoadingRecommendations] =
     useState(false);
-  const [isNavigatingAway, setIsNavigatingAway] = useState(false);
   // Track hydration so we avoid server/client mismatches for elements
   // whose visibility depends on client-only persisted state (stage2_skills).
   const [hydrated, setHydrated] = useState(false);
@@ -196,44 +192,20 @@ export default function TasksPage() {
     setHydrated(true);
   }, []);
 
-  // Map for displaying user skill labels in the UI
-  const userSkillsMapping = useMemo(() => {
-    return {
-      javascript: "JavaScript",
-      react: "React",
-      python: "Python",
-      sql: "SQL",
-      "data-labeling": "Data Labeling",
-    } as Record<string, string>;
-  }, []);
-
-
-  const handleStartOver = () => {
-    if (
-      confirm(
-        "Are you sure you want to start over? This will clear all your progress and reset the application."
-      )
-    ) {
-      resetApp();
-      window.location.href = "/sites/tasks"; // Force a full page reload to reset the state
-    }
-  };
+  // (intentionally not rendering a skills legend here to avoid unused variables)
 
   // End experiment UI
-  const [showEndConfirm, setShowEndConfirm] = useState(false);
-  const [endProcessing, setEndProcessing] = useState(false);
   const handleEndExperiment = () => {
     const ok = confirm(
       "By clicking 'End Experiment' all of your local data will be removed. If you return later you'll need to start over from Stage 1. Do you want to continue?"
     );
     if (!ok) return;
     try {
-      setEndProcessing(true);
       resetApp();
       if (typeof window !== "undefined" && window.localStorage) {
         try {
           const currentTasks = useAppStore.getState().tasks || [];
-          const sanitizedTasks = currentTasks.map((t: any) => ({ ...t, completed: false, feedback: undefined, uploadedFileUrl: undefined }));
+          const sanitizedTasks = currentTasks.map((t: Task) => ({ ...t, completed: false, feedback: undefined, uploadedFileUrl: undefined }));
           const emptyPersist = {
             state: {
               users: [],
@@ -301,7 +273,7 @@ export default function TasksPage() {
       const taken_tasks = (initial3 && initial3.length === 3) ? initial3 : getTakenTaskIds();
 
       // Helper to build a payload from a task list
-      const buildPayload = (taskList: any[]) =>
+      const buildPayload = (taskList: Task[]) =>
         taskList.map((task) => ({
           Task: task.numId,
           Skill: 1,
@@ -313,12 +285,12 @@ export default function TasksPage() {
           topic: task.topic || "",
         }));
 
-  // Build payloads for unfair and fair lists
-  const unfairPayload = buildPayload(unfairTasks as any[]);
-  const fairPayload = buildPayload(fairTasks as any[]);
-  const topPayload = buildPayload(topTasks as any[]);
+  // Build payloads for unfair and fair lists (these data imports are typed as Task[])
+  const unfairPayload = buildPayload(unfairTasks as Task[]);
+  const fairPayload = buildPayload(fairTasks as Task[]);
+  const topPayload = buildPayload(topTasks as Task[]);
 
-      const callBackend = async (payload: any[]) => {
+  const callBackend = async (payload: unknown[]) => {
         const res = await fetch("http://localhost:5000/api/recommend_unsupervised_with_feat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -362,12 +334,12 @@ export default function TasksPage() {
           all_top_tasks: topRecs || [],
         };
 
-        // Also update the global recommendedTasks so UI picks them up
-        setRecommendedTasks(recommendationsResult.recommended as any);
+  // Also update the global recommendedTasks so UI picks them up
+  setRecommendedTasks(recommendationsResult.recommended);
 
   // Combined task source: unfair then fair then top
-  const taskSource = [...unfairTasks, ...fairTasks, ...topTasks];
-        replaceTasks(taskSource as any, recommendationsResult);
+  const taskSource = [...unfairTasks, ...fairTasks, ...topTasks] as Task[];
+    replaceTasks(taskSource, recommendationsResult);
       } catch (error) {
         console.error("Error fetching recommendations:", error);
       } finally {
@@ -387,6 +359,7 @@ export default function TasksPage() {
     isLoadingRecommendations,
     recommendedTasks.length,
     allowed,
+    getInitial3,
   ]);
 
   // Compute the top-4 recommended task ids by score. If no recommendations exist,
@@ -400,12 +373,7 @@ export default function TasksPage() {
     return new Set(recommendedTasks.map((t) => t.task));
   }, [recommendedTasks]);
 
-  // Map of numId -> Recommendation for quick lookup.
-  const recommendedMap = useMemo(() => {
-    const m = new Map<number, Recommendation>();
-    (recommendedTasks || []).forEach((r) => m.set(r.task, r));
-    return m;
-  }, [recommendedTasks]);
+  // (don't create a map unless we need it; keeping this out avoids an unused-vars warning)
 
   const displayTasks = useMemo(() => {
   // Show unfair, fair, and top tasks, with unfair first.
@@ -421,33 +389,35 @@ export default function TasksPage() {
 
     // Merge the dynamic state (like 'completed' or 'locked' status) from the store
     // into the static task definitions.
+    // Helper to safely extract legacy array fields without using `any`.
+    const getLegacyArray = (o: unknown, key: string): string[] => {
+      if (o && typeof o === "object" && key in (o as Record<string, unknown>)) {
+        const v = (o as Record<string, unknown>)[key];
+        return Array.isArray(v) ? (v as string[]) : [];
+      }
+      return [];
+    };
+
     return deduped.map((baseTask) => {
-      const stateTask = tasks.find((t) => t.numId === baseTask.numId);
+      const base = baseTask as Task;
+      const stateTask = tasks.find((t) => t.numId === base.numId) as Task | undefined;
 
       // Normalize skill fields: prefer camelCase `requiredSkills`, fall back to known snake_case fields
-      const requiredSkills = (
-        // stateTask may already have camelCase
-        (stateTask as any)?.requiredSkills ||
-        // or snake_case in state
-        (stateTask as any)?.requires_skills ||
-        // or the base definition uses adds_skills/requires_skills
-        (baseTask as any)?.requires_skills ||
-        (baseTask as any)?.adds_skills ||
-        []
-      );
+      const legacyReq = getLegacyArray(base, "requires_skills");
+      const legacyAdds = getLegacyArray(base, "adds_skills");
+      const requiredSkills = stateTask?.requiredSkills || (legacyReq.length ? legacyReq : (legacyAdds.length ? legacyAdds : []));
 
       return {
-        ...baseTask,
-        id: (stateTask as any)?.id || baseTask.id,
-        completed: (stateTask as any)?.completed || false,
-        locked: (stateTask as any)?.locked ?? baseTask.locked,
+        ...base,
+        id: stateTask?.id || base.id,
+        completed: stateTask?.completed || false,
+        locked: stateTask?.locked ?? base.locked,
         requiredSkills,
       };
     });
-  }, [cycleNumber, tasks, unfairTasks, fairTasks]);
+  }, [tasks]);
 
-  // Keep the top-4 recommended task ids for badges, but show all tasks below.
-  const topRecommendedTaskIds = useMemo(() => recommendedTaskIds, [recommendedTaskIds]);
+  // Keep the top-4 recommended task ids for badges (use recommendedTaskIds directly)
 
   const visibleTasks = useMemo(() => {
     const all = displayTasks;
@@ -491,7 +461,7 @@ export default function TasksPage() {
     });
 
     return [...recommendedList, ...others];
-  }, [visibleTasks, recommendedTaskIds]);
+  }, [visibleTasks, recommendedTaskIds, cycleNumber]);
 
   // Helper function to render button content based on task state
   const getButtonContent = (isLocked: boolean, isCompleted?: boolean) => {
@@ -521,9 +491,10 @@ export default function TasksPage() {
         <div className="mt-6 p-6 bg-white dark:bg-neutral-900 rounded-md border border-gray-200 dark:border-neutral-700">
           <h2 className="text-2xl font-semibold mb-4">Stage 2 is Complete</h2>
           <p className="mb-4">Here is your completion code. Copy it and return to Qualtrics to continue the survey.</p>
-          <div className="flex items-center gap-4">
-            <div className="font-mono text-lg bg-gray-100 dark:bg-neutral-800 px-3 py-2 rounded">{completionCode}</div>
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="font-mono text-lg bg-gray-100 dark:bg-neutral-800 px-3 py-2 rounded w-full sm:w-auto text-center sm:text-left">{completionCode}</div>
             <Button
+              className="w-full sm:w-auto"
               onClick={async () => {
                 if (!completionCode) return;
                 await navigator.clipboard.writeText(completionCode);
@@ -531,11 +502,24 @@ export default function TasksPage() {
                 setTimeout(() => setCopied(false), 2000);
               }}
             >
-              {copied ? "Copied" : "Copy Code"}
+              {copied ? 'Copied' : 'Copy Code'}
             </Button>
-            <a href="https://clemson.ca1.qualtrics.com/jfe/form/SV_0vsvk97l1Si8JwO" target="_blank" rel="noopener noreferrer">
-              <Button variant="outline">Go to Qualtrics survey</Button>
-            </a>
+          </div>
+          <div className="mt-3 w-full sm:w-auto">
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                // Navigate to Qualtrics in the same tab (consistent with Stage 1)
+                try {
+                  window.location.href = "https://clemson.ca1.qualtrics.com/jfe/form/SV_0vsvk97l1Si8JwO";
+                } catch (err) {
+                  console.error('Failed to navigate to Qualtrics', err);
+                }
+              }}
+            >
+              Go to Qualtrics survey
+            </Button>
           </div>
         </div>
       </div>
@@ -571,9 +555,9 @@ export default function TasksPage() {
               <p>
                 In this stage, you will need to complete <strong>3 tasks</strong>.
                 These are example tasks similar to those found on crowdsourcing platforms.
-                To begin, select one task that you prefer the most and click "Start Task" and follow the directions.
+                To begin, select one task that you prefer the most and click &quot;Start Task&quot; and follow the directions.
                 After you finish, you’ll be able to choose another until three tasks are completed.
-                After completing three tasks, you will be able to click "Submit All" to proceed.
+                After completing three tasks, you will be able to click &quot;Submit All&quot; to proceed.
               </p>
               <p>
                 Note that there won’t be an extra payment. What you earned in the simulator won’t count towards your final earnings.
@@ -717,7 +701,7 @@ export default function TasksPage() {
                     e.stopPropagation();
                     // Only navigate if effectively unlocked for stage 2 and not completed
                         if (isUnlockedForStage2 && !isCompleted) {
-                          try { useAppStore.getState().setTaskReturnPath('/sites/2'); } catch (e) {}
+                          try { useAppStore.getState().setTaskReturnPath('/sites/2'); } catch (e) { console.error('Failed to set taskReturnPath to /sites/2', e); }
                           router.push(`/sites/task?id=${task.id}&from=/sites/2`);
                         }
                       }}
@@ -734,14 +718,16 @@ export default function TasksPage() {
       )}
 
       {/* End Experiment button placed at the bottom of the page so user must scroll to access it */}
-      <div className="mt-12 mb-8 flex justify-end">
-        <button
-          onClick={handleEndExperiment}
-          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
-        >
-          End Experiment
-        </button>
-      </div>
+      {!showCompletionPanel && (
+        <div className="mt-12 mb-8 flex justify-end">
+          <button
+            onClick={handleEndExperiment}
+            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
+          >
+            End Experiment
+          </button>
+        </div>
+      )}
     </div>
   );
 }

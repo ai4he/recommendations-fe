@@ -8,14 +8,11 @@ import {
   CardFooter,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Recommendation, useAppStore } from "@/hooks/useAppStore";
+import { Recommendation, useAppStore, Task } from "@/hooks/useAppStore";
 import { useRouter } from "next/navigation";
-import { Clock, FileText, Lock, CheckCircle, RotateCcw, DollarSign } from "lucide-react";
-import { use, useEffect, useMemo, useState } from "react";
-import { initialTasks } from "@/data/initialTasks";
-import { advancedTasks } from "@/data/advancedTasks";
+import { Clock, FileText, Lock, CheckCircle, DollarSign } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { introTasks } from "@/data/IntroTasks";
-import { Task } from "@/hooks/useAppStore";
 
 const userSkillsMapping = {
   transcription: "Medical Transcription",
@@ -160,17 +157,18 @@ export default function TasksPage() {
   const getTakenTaskIds = useAppStore((state) => state.getTakenTaskIds);
   const setRecommendedTasks = useAppStore((state) => state.setRecommendedTasks);
   const userSkills = useAppStore((state) => state.userSkills);
-  const feedbackHistory = useAppStore((state) => state.feedbackHistory);
+  // feedbackHistory not used on this page; omit selector to avoid extra renders
 
   const router = useRouter();
   const resetApp = useAppStore((state) => state.resetApp);
   const cycleNumber = useAppStore(s => s.currentCycle);
   const [isLoadingRecommendations, setIsLoadingRecommendations] =
     useState(false);
-  const [isNavigatingAway, setIsNavigatingAway] = useState(false);
   const [showCompletionPanel, setShowCompletionPanel] = useState(false);
   const [completionCode, setCompletionCode] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // End experiment processing flag (setter-only to avoid unused var lint)
+  const [, setEndProcessing] = useState(false);
 
   // Set entry point to "tasks" when this component mounts
   const { setEntryPoint } = useAppStore();
@@ -188,20 +186,9 @@ export default function TasksPage() {
   }, [setEntryPoint]);
 
 
-  const handleStartOver = () => {
-    if (
-      confirm(
-        "Are you sure you want to start over? This will clear all your progress and reset the application."
-      )
-    ) {
-      resetApp();
-      window.location.href = "/sites/tasks"; // Force a full page reload to reset the state
-    }
-  };
+  // handleStartOver removed (unused)
 
   // End experiment UI
-  const [showEndConfirm, setShowEndConfirm] = useState(false);
-  const [endProcessing, setEndProcessing] = useState(false);
   const handleEndExperiment = () => {
     const ok = confirm(
       "By clicking 'End Experiment' all of your local data will be removed. If you return later you'll need to start over from Stage 1. Do you want to continue?"
@@ -217,7 +204,7 @@ export default function TasksPage() {
       if (typeof window !== "undefined" && window.localStorage) {
         try {
           const currentTasks = useAppStore.getState().tasks || [];
-          const sanitizedTasks = currentTasks.map((t: any) => ({ ...t, completed: false, feedback: undefined, uploadedFileUrl: undefined }));
+          const sanitizedTasks = currentTasks.map((t: Task) => ({ ...t, completed: false, feedback: undefined, uploadedFileUrl: undefined }));
           const emptyPersist = {
             state: {
               users: [],
@@ -385,7 +372,7 @@ export default function TasksPage() {
         locked: stateTask?.locked ?? baseTask.locked, // Use locked status from state, fallback to definition
       };
     });
-  }, [cycleNumber, tasks]);
+  }, [tasks]);
 
   console.log("Before rendering cards:");
   console.log("  recommendedTaskIds:", recommendedTaskIds);
@@ -451,9 +438,9 @@ export default function TasksPage() {
                     <p>
                       In this stage, you will need to complete <strong>3 tasks</strong>.
                       These are example tasks similar to those found on crowdsourcing platforms.
-                      To begin, select one task that you prefer the most and click "Start Task" and follow the directions.
+                      To begin, select one task that you prefer the most and click &quot;Start Task&quot; and follow the directions.
                       After you finish, you’ll be able to choose another until three tasks are completed.
-                      After completing three tasks, you will be able to click "Submit All" to proceed.
+                      After completing three tasks, you will be able to click &quot;Submit All&quot; to proceed.
                     </p>
                   </div>
                 </div>
@@ -498,9 +485,10 @@ export default function TasksPage() {
         <div className="mt-6 p-6 bg-white dark:bg-neutral-900 rounded-md border border-gray-200 dark:border-neutral-700">
           <h2 className="text-2xl font-semibold mb-4">Stage 1 is Complete</h2>
           <p className="mb-4">Here is your completion code. Copy it and return to Qualtrics to continue the survey.</p>
-          <div className="flex items-center gap-4">
-            <div className="font-mono text-lg bg-gray-100 dark:bg-neutral-800 px-3 py-2 rounded">{completionCode}</div>
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="font-mono text-lg bg-gray-100 dark:bg-neutral-800 px-3 py-2 rounded w-full sm:w-auto text-center sm:text-left">{completionCode}</div>
             <Button
+              className="w-full sm:w-auto"
               onClick={async () => {
                 if (!completionCode) return;
                 await navigator.clipboard.writeText(completionCode);
@@ -510,9 +498,22 @@ export default function TasksPage() {
             >
               {copied ? 'Copied' : 'Copy Code'}
             </Button>
-            <a href="https://clemson.ca1.qualtrics.com/jfe/form/SV_0vsvk97l1Si8JwO" target="_blank" rel="noopener noreferrer">
-              <Button variant="outline">Go to Qualtrics survey</Button>
-            </a>
+          </div>
+          <div className="mt-3 w-full sm:w-auto">
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => {
+                // Navigate to Qualtrics in the same tab (per request)
+                try {
+                  window.location.href = "https://clemson.ca1.qualtrics.com/jfe/form/SV_0vsvk97l1Si8JwO";
+                } catch (err) {
+                  console.error('Failed to navigate to Qualtrics', err);
+                }
+              }}
+            >
+              Go to Qualtrics survey
+            </Button>
           </div>
         </div>
       ) : (
@@ -652,14 +653,16 @@ export default function TasksPage() {
       )}
 
       {/* End Experiment button placed at the bottom of the page so user must scroll to access it */}
-      <div className="mt-12 mb-8 flex justify-end">
-        <button
-          onClick={handleEndExperiment}
-          className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
-        >
-          End Experiment
-        </button>
-      </div>
+      {!showCompletionPanel && (
+        <div className="mt-12 mb-8 flex justify-end">
+          <button
+            onClick={handleEndExperiment}
+            className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
+          >
+            End Experiment
+          </button>
+        </div>
+      )}
     </div>
   );
 }

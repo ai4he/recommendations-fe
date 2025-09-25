@@ -17,23 +17,6 @@ export const fairTasks = [
   fairness: "fair"
 },
 {
-  numId: 137,
-  id: "survey_cognitive_bias",
-  name: "Cognitive Bias Test",
-  description: "Answer questions designed to measure cognitive biases.",
-  instructions: "Respond to each scenario and reflect on your reasoning.",
-  price: 0.90, // 0.90 ÷ 5 = 0.18
-  locked: true,
-  type: "survey",
-  topic: "psychology",
-  duration: 5,
-  numQuestions: 15,
-  acceptedFormats: ["multiple-choice", "text"],
-  completed: false,
-  requires_skills: ["survey_response"],
-  fairness: "fair"
-},
-{
   numId: 139,
   id: "survey_memory_test",
   name: "Memory and Recall Survey",
@@ -64,41 +47,7 @@ export const fairTasks = [
   numQuestions: 21,
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
-  adds_skills: ["survey_response", "medical"],
-  fairness: "fair"
-},
-{
-  numId: 145,
-  id: "survey_med_pain_assessment",
-  name: "Pain Assessment Survey",
-  description: "Answer questions about your experience of pain and discomfort.",
-  instructions: "Rate pain levels on scales and provide short descriptions of experiences.",
-  price: 1.00, // 6 min × 0.16
-  locked: false,
-  type: "survey",
-  topic: "medical",
-  duration: 6,
-  numQuestions: 18,
-  acceptedFormats: ["multiple-choice", "text"],
-  completed: false,
-  adds_skills: ["survey_response", "medical"],
-  fairness: "fair"
-},
-{
-  numId: 158,
-  id: "gen_product_review",
-  name: "Product Review Breakdown",
-  description: "Analyze short customer reviews and highlight common themes.",
-  instructions: "Answer questions about recurring praise and complaints.",
-  price: 0.75, // 5 min × 0.15
-  locked: false,
-  type: "text_analysis",
-  topic: "general",
-  duration: 5,
-  numQuestions: 6,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["text_analysis"],
+  adds_skills: ["survey_response", "medical_tasks"],
   fairness: "fair"
 },
 {
@@ -136,23 +85,6 @@ export const fairTasks = [
   fairness: "fair"
 },
 {
-  numId: 172,
-  id: "img_label_animals",
-  name: "Animal Labeling",
-  description: "Classify different animal species in photos.",
-  instructions: "Answer all labeling questions carefully, using the provided categories.",
-  price: 0.75, // 5 min × 0.15
-  locked: false,
-  type: "image_labeling",
-  topic: "general",
-  duration: 5,
-  numQuestions: 6,
-  acceptedFormats: ["classification"],
-  completed: false,
-  adds_skills: ["image_labeling"],
-  fairness: "fair"
-},
-{
   numId: 173,
   id: "img_label_food",
   name: "Food Labeling",
@@ -187,40 +119,6 @@ export const fairTasks = [
   fairness: "fair"
 },
 {
-  numId: 187,
-  id: "img_med_lung_ct",
-  name: "Lung CT Abnormalities",
-  description: "Label lung CT scans for nodules or scarring.",
-  instructions: "Mark the presence of nodules and specify their approximate location.",
-  price: 0.90, // 6 min × 0.16
-  locked: true,
-  type: "image_labeling",
-  topic: "medical",
-  duration: 6,
-  numQuestions: 7,
-  acceptedFormats: ["classification", "bounding-box"],
-  completed: false,
-  requires_skills: ["image_labeling", "medical"],
-  fairness: "fair"
-},
-{
-  numId: 224,
-  id: "trans_spanish_medical",
-  name: "Medical Instructions",
-  description: "Translate Spanish medical guidance into English.",
-  instructions: "Use precise terminology for symptoms and dosages.",
-  price: 0.75, // 5 min × 0.15
-  locked: true,
-  type: "translation",
-  topic: "medical",
-  duration: 5,
-  numQuestions: 5,
-  acceptedFormats: ["text"],
-  completed: false,
-  requires_skills: ["translation", "medical"],
-  fairness: "fair"
-},
-{
   numId: 225,
   id: "trans_spanish_contract",
   name: "Contract Clauses",
@@ -238,23 +136,6 @@ export const fairTasks = [
   fairness: "fair"
 },
 {
-  numId: 230,
-  id: "audio_general_interview",
-  name: "Interview Snippet",
-  description: "Transcribe a short job interview exchange.",
-  instructions: "Type exactly what the interviewer and candidate say.",
-  price: 0.75, // 5 min × 0.15
-  locked: true,
-  type: "audio_transcription",
-  topic: "general",
-  duration: 5,
-  numQuestions: 1,
-  acceptedFormats: ["text"],
-  completed: false,
-  requires_skills: ["audio_processing"],
-  fairness: "fair"
-},
-{
   numId: 231,
   id: "audio_medical_case_note",
   name: "Medical Case Note",
@@ -269,40 +150,6 @@ export const fairTasks = [
   acceptedFormats: ["text"],
   completed: false,
   requires_skills: ["audio_processing", "medical"],
-  fairness: "fair"
-},
-{
-  numId: 247,
-  id: "img_tech_diagram",
-  name: "Label Tech Diagram",
-  description: "Label parts of a computer hardware diagram.",
-  instructions: "Identify CPU, GPU, RAM, and storage components correctly.",
-  price: 0.75, // 5 min × 0.15
-  locked: true,
-  type: "image_labeling",
-  topic: "technology",
-  duration: 5,
-  numQuestions: 4,
-  acceptedFormats: ["classification"],
-  completed: false,
-  requires_skills: ["image_labeling", "technology"],
-  fairness: "fair"
-},
-{
-  numId: 264,
-  id: "trans_lit_letter",
-  name: "Old Letter Translation",
-  description: "Translate a Spanish literary letter into English.",
-  instructions: "Preserve literary expressions and historical style.",
-  price: 0.64, // 4 min × 0.16
-  locked: true,
-  type: "translation",
-  topic: "literature",
-  duration: 4,
-  numQuestions: 1,
-  acceptedFormats: ["text"],
-  completed: false,
-  requires_skills: ["translation"],
   fairness: "fair"
 }
 ]

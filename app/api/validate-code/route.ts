@@ -10,12 +10,12 @@ function readStore() {
   try {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     return JSON.parse(raw || '{}');
-  } catch (e) {
-    return {};
+  } catch {
+    return {} as Record<string, unknown>;
   }
 }
 
-function writeStore(store: Record<string, any>) {
+function writeStore(store: Record<string, unknown>) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2));
 }
 
@@ -38,6 +38,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ valid: true });
   } catch (err) {
+    console.error('Failed to validate code', err);
     return NextResponse.json({ error: 'failed to validate code' }, { status: 500 });
   }
 }

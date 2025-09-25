@@ -1,22 +1,33 @@
 "use client"
 
 import React, { useEffect, useState } from "react";
+import Image from "next/image";
 import { useAppStore } from "@/hooks/useAppStore";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 
 export default function SigninPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
   const [prolificId, setProlificId] = useState("");
   const [error, setError] = useState("");
   const [target, setTarget] = useState<string>("/sites/1");
 
   useEffect(() => {
     // Determine redirect target from `stage` query param (preferred) or document.referrer
-    const stageParam = searchParams ? searchParams.get("stage") : null;
+    // Use window.location search params here so we don't need a Suspense boundary
+    // during prerender. This runs only on the client because the component is
+    // a client component ("use client").
+    let stageParam: string | null = null;
+    try {
+      if (typeof window !== "undefined") {
+        const usp = new URLSearchParams(window.location.search);
+        stageParam = usp.get("stage");
+      }
+    } catch {
+      stageParam = null;
+    }
     let t = "";
 
     function pickSiteFromPath(pathname: string | null) {
@@ -55,7 +66,7 @@ export default function SigninPage() {
 
     if (!t) t = "/sites/1";
     setTarget(t);
-  }, [searchParams]);
+  }, []);
 
   function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -129,9 +140,10 @@ export default function SigninPage() {
         </div>
       </div>
       <div className="bg-muted relative hidden lg:block">
-        <img
+        <Image
           src="/baner.png"
-          alt="Image"
+          alt="Banner"
+          fill
           className="absolute inset-0 h-full w-full object-cover dark:brightness-[0.2] dark:grayscale"
         />
       </div>

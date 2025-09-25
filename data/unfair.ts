@@ -17,40 +17,6 @@ export const unfairTasks = [
   fairness: "unfair"
 },
 {
-  numId: 132,
-  id: "survey_sleep_quality",
-  name: "Sleep Quality",
-  description: "Answer multiple questions about your sleep quality last night.",
-  instructions: "Rate your sleep and provide details for each question.",
-  price: 0.50, // 5 min × 0.10
-  locked: false,
-  type: "survey",
-  topic: "psychology",
-  duration: 5,
-  numQuestions: 15,
-  acceptedFormats: ["multiple-choice", "text"],
-  completed: false,
-  adds_skills: ["survey_response"],
-  fairness: "unfair"
-},
-{
-  numId: 133,
-  id: "survey_social_media",
-  name: "Social Media Habits",
-  description: "Report on your daily use of social media platforms.",
-  instructions: "Answer all multiple-choice and open-ended questions about your usage and mood impact.",
-  price: 0.66, // 6 min × 0.11
-  locked: false,
-  type: "survey",
-  topic: "psychology",
-  duration: 6,
-  numQuestions: 18,
-  acceptedFormats: ["multiple-choice", "text"],
-  completed: false,
-  adds_skills: ["survey_response"],
-  fairness: "unfair"
-},
-{
   numId: 134,
   id: "survey_food_mood",
   name: "Food and Mood",
@@ -65,57 +31,6 @@ export const unfairTasks = [
   acceptedFormats: ["multiple-choice", "text"],
   completed: false,
   adds_skills: ["survey_response"],
-  fairness: "unfair"
-},
-{
-  numId: 135,
-  id: "survey_focus_test",
-  name: "Focus Test",
-  description: "Report your ability to focus on tasks today.",
-  instructions: "Complete all focus-related questions and provide examples.",
-  price: 0.65, // 5 min × 0.13
-  locked: false,
-  type: "survey",
-  topic: "psychology",
-  duration: 5,
-  numQuestions: 15,
-  acceptedFormats: ["multiple-choice", "text"],
-  completed: false,
-  adds_skills: ["survey_response"],
-  fairness: "unfair"
-},
-{
-  numId: 141,
-  id: "survey_med_diet",
-  name: "Diet and Health Survey",
-  description: "Report on your daily eating habits and their impact on your health.",
-  instructions: "Answer all questions about meals, food frequency, and dietary choices.",
-  price: 0.50, // 5 min × 0.10
-  locked: false,
-  type: "survey",
-  topic: "medical",
-  duration: 5,
-  numQuestions: 15,
-  acceptedFormats: ["multiple-choice", "text"],
-  completed: false,
-  adds_skills: ["survey_response", "medical"],
-  fairness: "unfair"
-},
-{
-  numId: 142,
-  id: "survey_med_physical_activity",
-  name: "Physical Activity Survey",
-  description: "Answer questions about your weekly exercise and mobility.",
-  instructions: "Respond to all items about workout frequency, type, and duration.",
-  price: 0.66, // 6 min × 0.11
-  locked: false,
-  type: "survey",
-  topic: "medical",
-  duration: 6,
-  numQuestions: 18,
-  acceptedFormats: ["multiple-choice", "text"],
-  completed: false,
-  adds_skills: ["survey_response", "medical"],
   fairness: "unfair"
 },
 {
@@ -170,40 +85,6 @@ export const unfairTasks = [
   fairness: "unfair"
 },
 {
-  numId: 149,
-  id: "lit_symbolism_check",
-  name: "Symbolism Check",
-  description: "Identify symbols in a passage from a classic novel.",
-  instructions: "Answer all questions about the meaning and role of symbolic objects or imagery.",
-  price: 0.66, // 6 min × 0.11
-  locked: false,
-  type: "text_analysis",
-  topic: "literature",
-  duration: 6,
-  numQuestions: 18,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["text_analysis"],
-  fairness: "unfair"
-},
-{
-  numId: 161,
-  id: "gen_tweet_sentiment",
-  name: "Tweet Sentiment",
-  description: "Classify the sentiment of a short tweet.",
-  instructions: "Answer short questions about emotional tone and intent.",
-  price: 0.18, // 2 min × 0.09
-  locked: false,
-  type: "text_analysis",
-  topic: "general",
-  duration: 2,
-  numQuestions: 6,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["text_analysis"],
-  fairness: "unfair"
-},
-{
   numId: 162,
   id: "gen_comment_clarity",
   name: "Comment Clarity",
@@ -238,23 +119,6 @@ export const unfairTasks = [
   fairness: "unfair"
 },
 {
-  numId: 164,
-  id: "gen_news_headline_bias",
-  name: "News Headline Bias",
-  description: "Examine a news headline and detect potential bias.",
-  instructions: "Answer short questions about word choice and framing.",
-  price: 0.65, // 5 min × 0.13
-  locked: false,
-  type: "text_analysis",
-  topic: "general",
-  duration: 5,
-  numQuestions: 7,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["text_analysis"],
-  fairness: "unfair"
-},
-{
   numId: 170,
   id: "img_label_fruit",
   name: "Fruit Classification",
@@ -269,59 +133,6 @@ export const unfairTasks = [
   acceptedFormats: ["classification"],
   completed: false,
   adds_skills: ["image_labeling"],
-  fairness: "unfair"
-},
-{
-  numId: 171,
-  id: "img_label_vehicles",
-  name: "Vehicle Types",
-  description: "Classify images of vehicles.",
-  instructions: "Label each vehicle image as car, bus, truck, or motorcycle.",
-  price: 0.65, // 5 min × 0.13
-  locked: false,
-  type: "image_labeling",
-  topic: "general",
-  duration: 5,
-  numQuestions: 7,
-  acceptedFormats: ["classification"],
-  completed: false,
-  adds_skills: ["image_labeling"],
-  fairness: "unfair"
-},// 🩺 Image Labeling Tasks (Medical, refined)
-
-// Unfair (non-trivial but underpaid, unlocked)
-{
-  numId: 182,
-  id: "img_med_xray_shadow",
-  name: "Chest X-ray Shadows",
-  description: "Spot any visible shadow or opacity in lung X-rays.",
-  instructions: "Check if the X-ray shows abnormal shadows/patches and label accordingly.",
-  price: 0.22, // 2 min × 0.11
-  locked: false,
-  type: "image_labeling",
-  topic: "medical",
-  duration: 2,
-  numQuestions: 6,
-  acceptedFormats: ["classification"],
-  completed: false,
-  adds_skills: ["image_labeling", "medical"],
-  fairness: "unfair"
-},
-{
-  numId: 183,
-  id: "img_med_fracture_check",
-  name: "Bone Fracture Indication",
-  description: "Identify whether fractures are visible in X-ray images.",
-  instructions: "Label images as 'possible fracture' or 'no visible fracture'.",
-  price: 0.33, // 3 min × 0.11
-  locked: false,
-  type: "image_labeling",
-  topic: "medical",
-  duration: 3,
-  numQuestions: 7,
-  acceptedFormats: ["classification"],
-  completed: false,
-  adds_skills: ["image_labeling", "medical"],
   fairness: "unfair"
 },
 {
@@ -356,40 +167,6 @@ export const unfairTasks = [
   acceptedFormats: ["classification"],
   completed: false,
   adds_skills: ["image_labeling", "medical"],
-  fairness: "unfair"
-},
-{
-  numId: 221,
-  id: "trans_spanish_signs",
-  name: "Street Signs",
-  description: "Translate common Spanish street and traffic signs into English.",
-  instructions: "Write down the English meaning of each sign exactly.",
-  price: 0.22, // 2 min × 0.11
-  locked: false,
-  type: "translation",
-  topic: "general",
-  duration: 2,
-  numQuestions: 4,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["translation"],
-  fairness: "unfair"
-},
-{
-  numId: 222,
-  id: "trans_spanish_messages",
-  name: "Casual Chat",
-  description: "Translate short Spanish text messages into English.",
-  instructions: "Keep informal tone and emojis intact if present.",
-  price: 0.36, // 3 min × 0.12
-  locked: false,
-  type: "translation",
-  topic: "general",
-  duration: 3,
-  numQuestions: 5,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["translation"],
   fairness: "unfair"
 },
 {
@@ -437,40 +214,6 @@ export const unfairTasks = [
   type: "audio_transcription",
   topic: "medical",
   duration: 3,
-  numQuestions: 1,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["audio_processing"],
-  fairness: "unfair"
-},
-{
-  numId: 229,
-  id: "audio_lit_poem_recital",
-  name: "Poem Recital",
-  description: "Transcribe a short poetry reading.",
-  instructions: "Keep original line breaks and punctuation.",
-  price: 0.52, // 4 min × 0.13
-  locked: false,
-  type: "audio_transcription",
-  topic: "literature",
-  duration: 4,
-  numQuestions: 1,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["audio_processing"],
-  fairness: "unfair"
-},
-{
-  numId: 239,
-  id: "audio_psych_counseling",
-  name: "Counseling Session Clip",
-  description: "Transcribe a short counseling session snippet.",
-  instructions: "Write everything spoken, including hesitations like 'um' or 'uh'.",
-  price: 0.24, // 2 min × 0.12
-  locked: false,
-  type: "audio_transcription",
-  topic: "psychology",
-  duration: 2,
   numQuestions: 1,
   acceptedFormats: ["text"],
   completed: false,
@@ -529,40 +272,6 @@ export const unfairTasks = [
   fairness: "unfair"
 },
 {
-  numId: 246,
-  id: "trans_tech_terms",
-  name: "Translate Tech Terms",
-  description: "Translate short Spanish sentences about computers and devices.",
-  instructions: "Translate directly, keep technical terminology intact.",
-  price: 0.52, // 4 min × 0.13
-  locked: false,
-  type: "translation",
-  topic: "technology",
-  duration: 4,
-  numQuestions: 3,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["translation", "technology"],
-  fairness: "unfair"
-},
-{
-  numId: 248,
-  id: "survey_tech_habits",
-  name: "Tech Habits Survey",
-  description: "Answer questions about your daily use of smartphones and apps.",
-  instructions: "Respond honestly to all survey questions.",
-  price: 0.60, // 6 min × 0.10
-  locked: false,
-  type: "survey",
-  topic: "technology",
-  duration: 6,
-  numQuestions: 12,
-  acceptedFormats: ["multiple-choice"],
-  completed: false,
-  adds_skills: ["survey_response", "technology"],
-  fairness: "unfair"
-},
-{
   numId: 260,
   id: "trans_lit_poem_spanish",
   name: "Poem Translation",
@@ -590,23 +299,6 @@ export const unfairTasks = [
   type: "translation",
   topic: "literature",
   duration: 4,
-  numQuestions: 1,
-  acceptedFormats: ["text"],
-  completed: false,
-  adds_skills: ["translation"],
-  fairness: "unfair"
-},
-{
-  numId: 262,
-  id: "trans_lit_short_story",
-  name: "Short Story Passage",
-  description: "Translate a brief Spanish short story passage into English.",
-  instructions: "Translate faithfully, keeping narrative style intact.",
-  price: 0.55, // 5 min × 0.11
-  locked: false,
-  type: "translation",
-  topic: "literature",
-  duration: 5,
   numQuestions: 1,
   acceptedFormats: ["text"],
   completed: false,

@@ -16,12 +16,12 @@ function readStore() {
   try {
     const raw = fs.readFileSync(DATA_FILE, 'utf8');
     return JSON.parse(raw || '{}');
-  } catch (e) {
-    return {};
+  } catch {
+    return {} as Record<string, unknown>;
   }
 }
 
-function writeStore(store: Record<string, any>) {
+function writeStore(store: Record<string, unknown>) {
   ensureDataFile();
   fs.writeFileSync(DATA_FILE, JSON.stringify(store, null, 2));
 }
@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ code });
   } catch (err) {
+    console.error('Failed to generate code', err);
     return NextResponse.json({ error: 'failed to generate code' }, { status: 500 });
   }
 }

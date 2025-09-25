@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import { introTasks } from "@/data/IntroTasks";
 import { Task, useAppStore } from "@/hooks/useAppStore";
@@ -9,23 +9,48 @@ import { Clock } from "lucide-react";
 
 export default function TaskInstructionPage() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const taskId = searchParams.get("id");
-  const fromParam = searchParams.get("from");
+  // Avoid reading window during render (server) to prevent hydration
+  // mismatches. We read params only after the component mounts on the
+  // client and render a stable placeholder until then.
+  const [mounted, setMounted] = useState(false);
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [fromParam, setFromParam] = useState<string | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+    try {
+      if (typeof window !== "undefined") {
+        const usp = new URLSearchParams(window.location.search);
+        setTaskId(usp.get("id"));
+        setFromParam(usp.get("from"));
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
+  // Debugging: log the incoming id and available task ids to help diagnose
+  // "Task not found" issues reported by users. Run after storeTasks is defined.
   const addTask = useAppStore((s) => s.addTask);
-  // Feedback for tasks is recorded centrally via `addTaskFeedback` used directly
-  // in the submit handler (via `useAppStore.getState().addTaskFeedback`).
-  // Keep the hook out of this component to avoid accidentally using the
-  // legacy `addFeedbackToTask` that mutates task objects.
+  // Task feedback is recorded centrally via the store (see submit handler).
   const getTaskReturnPath = useAppStore((s) => s.getTaskReturnPath);
   const storeTasks = useAppStore((s) => s.tasks);
-  const setInitial3 = useAppStore((s) => s.setInitial3);
   const recommendedTasks = useAppStore((s) => s.recommendedTasks);
   const recommendedNumIds = new Set((recommendedTasks || []).map((r) => r.task));
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const idsInStore = (storeTasks || []).map((t) => t.id).slice(0, 20);
+      console.log("Task page - incoming taskId:", taskId);
+      console.log("Task page - first 20 ids in store:", idsInStore);
+      console.log("Task page - first 20 intro task ids:", (introTasks as Task[]).slice(0,20).map(t => t.id));
+    } catch {
+      // ignore
+    }
+  }, [storeTasks, taskId]);
+
   const [showFeedback, setShowFeedback] = useState(false);
   const feedbackRef = useRef<HTMLDivElement | null>(null);
-  const [feedback, setFeedback] = useState({ comment: "", rating: 0 });
   const [submitted, setSubmitted] = useState(false);
   // Non-intro feedback fields
   const [reasonNonIntro, setReasonNonIntro] = useState<string>("");
@@ -37,20 +62,33 @@ export default function TaskInstructionPage() {
   // For question 3: freeform text comment
   const [introComment, setIntroComment] = useState<string>("");
 
-  // Completion panel state (copied from page 1 behavior)
-  // Completion panel state (moved to page 2)
+  // Completion panel state moved to page 2
 
-  // First try to find the task in the dynamic app store (covers unfair/fair/top
-  // tasks that were loaded into the store). If not found, fall back to the
-  // static `introTasks` list (covers the original intro-only flow).
+  // Locate the task: prefer the dynamic store, fall back to the static intro list.
+  // Be permissive: allow matching by the string `id` or by numeric `numId` so
+  // both URL forms like `?id=trans_lit` and `?id=123` will resolve correctly.
   const staticTask =
-    storeTasks.find((t) => t.id === taskId) ||
-    (introTasks as Task[]).find((t) => t.id === taskId);
+    storeTasks.find((t) => t.id === taskId || String(t.numId) === String(taskId)) ||
+    (introTasks as Task[]).find((t) => t.id === taskId || String(t.numId) === String(taskId));
+
+  // While the page is hydrating on the client, render a stable placeholder
+  // to match server output and avoid hydration errors. After mount we will
+  // have `taskId` and can attempt to resolve the task.
+  if (!mounted) {
+    return (
+      <div className="p-6 max-w-3xl mx-auto">
+        <div className="mt-6 p-6 bg-white dark:bg-neutral-900 rounded-md border border-gray-200 dark:border-neutral-700">
+          <h2 className="text-2xl font-semibold mb-2">Loading task…</h2>
+          <p className="text-sm text-muted-foreground">Preparing task details.</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!staticTask) {
     return <p className="p-6 text-red-500">Task not found</p>;
   }
-  // Helper to format strings into Title Case (handles snake_case and hyphen-case)
+  // Convert strings to Title Case (handles snake_case and hyphen-case)
   const toTitleCase = (s?: string) => {
     if (!s) return "";
     return s
@@ -64,7 +102,7 @@ export default function TaskInstructionPage() {
 
   return (
     <div className="p-6 max-w-3xl mx-auto">
-      {/* Debug banner removed for production */}
+        {/* Debug banner removed for production */}
       <div className="mb-4">
         <h1 className="text-2xl font-semibold">{`${toTitleCase(staticTask.type)}: ${toTitleCase(staticTask.name)}`}</h1>
       </div>
@@ -95,8 +133,8 @@ export default function TaskInstructionPage() {
         </div>
         <div className="mt-3 border-l-4 border-green-500 dark:border-green-600 pl-4">
           <p className="text-sm sm:text-base italic text-muted-foreground">
-            In this experiment we don't need you to actually do the tasks. But if you would complete this
-            task in real life, please click "Proceed" to answer a few questions about your decision
+            In this experiment we don&apos;t need you to actually do the tasks. But if you would complete this
+            task in real life, please click &quot;Proceed&quot; to answer a few questions about your decision
             criteria.
           </p>
         </div>
@@ -139,7 +177,7 @@ export default function TaskInstructionPage() {
       {showFeedback && (
         <div ref={feedbackRef} className="mt-6 space-y-4 p-4 border-t border-gray-200">
           <h2 className="text-xl font-semibold text-gray-800">Task Feedback</h2>
-          {/* Removed generic experience rating and freeform textarea; only intro survey below */}
+          {/* Only the intro survey is shown for intro tasks */}
 
           {staticTask && staticTask.level === "intro" && (
             <div className="mt-4 space-y-3">
@@ -307,31 +345,35 @@ export default function TaskInstructionPage() {
                 <Button
                   variant="success"
                     onClick={() => {
-                    // Submit the feedback from the form area
-                    let combinedComment = introComment || "";
-
+                    // Build structured answers (Q1/Q2/Q3) and submit via the store.
+                    // We keep the existing store shape (comment + rating) for backward compatibility.
+                    const answers: Record<string, string | number | null> = {};
                     if (staticTask && staticTask.level === "intro") {
-                      combinedComment += `\n\n[Survey] Reason: ${introReason || "(none)"}; Likelihood: ${introLikelihood || "(none)"}`;
+                      answers.Q1 = introReason || null; // 1. main reason
+                      answers.Q2 = introLikelihood || null; // 2. likelihood
+                      answers.Q3 = introComment || null; // 3. freeform comment
                     } else if (staticTask && staticTask.level !== "intro") {
-                      combinedComment += `\n\n[Non-Intro] Reason: ${reasonNonIntro || "(none)"}; Fairness rating: ${fairnessRating ?? "(none)"}`;
-                      if (recommendedNumIds.has(staticTask.numId)) {
-                        combinedComment += `; Recommendation helpfulness: ${recommendationHelpful ?? "(none)"}`;
-                      } else {
-                        combinedComment += `; Should have been recommended: ${shouldHaveBeenRecommended || "(none)"}`;
-                      }
+                      answers.Q1 = reasonNonIntro || null; // 1. why chosen
+                      answers.Q2 = fairnessRating ?? null; // 2. fairness rating
+                      // 3. either recommendation helpfulness (numeric) or yes/no
+                      answers.Q3 = recommendedNumIds.has(staticTask.numId)
+                        ? (recommendationHelpful ?? null)
+                        : (shouldHaveBeenRecommended || null);
                     }
 
-                    // Use rating field to capture fairness for non-intro tasks; intro tasks keep rating 0
+                    // Build a readable answers object (we send structured answers separately below).
+
+                    // Use the rating field for fairness on non-intro tasks; intro tasks send 0
                     const ratingToSend = staticTask && staticTask.level !== "intro" ? (fairnessRating ?? 0) : 0;
 
-                    // Record feedback on the task but DO NOT set the global
-                    // `completed` flag on the task object. Stage-specific
-                    // completion is handled separately (addStage2Completed / addStage3Completed).
-                    // Record the feedback in the centralized feedback list (do not attach to task)
-                    const addTaskFeedback = useAppStore.getState().addTaskFeedback;
-                    addTaskFeedback({ taskId: staticTask.id, comment: combinedComment, rating: ratingToSend });
-                    // If this is an intro task, immediately add its numId to initial3
-                    // so the Stage 1 counter and UI update right away.
+                    // Persist feedback centrally (do not mutate task.completed here).
+                    const submitTaskFeedback = useAppStore.getState().submitTaskFeedback;
+                    // The handler appends a labeled comment to the centralized taskFeedbacks list.
+                    submitTaskFeedback({ taskId: staticTask.id, rating: ratingToSend, answers: {
+                      ...(staticTask && staticTask.level === 'intro' ? { Q1: introReason, Q2: introLikelihood, Q3: introComment } : {}),
+                      ...(staticTask && staticTask.level !== 'intro' ? { Q1: reasonNonIntro, Q2: fairnessRating, Q3: (recommendedNumIds.has(staticTask.numId) ? recommendationHelpful : shouldHaveBeenRecommended) } : {}),
+                    }, comment: '' });
+                    // For intro tasks, add the numId to `initial3` so the Stage 1 counter updates.
                     if (staticTask && staticTask.level === 'intro') {
                       try {
                         const state = useAppStore.getState();
@@ -344,42 +386,40 @@ export default function TaskInstructionPage() {
                         console.error('Failed to add to initial3', e);
                       }
                     }
-                    // Depending on where we came from, add to the corresponding completed/skills lists
+                    // Add the task to the appropriate completed/skills list based on the `from` param or store return path
                     try {
                       // Prefer explicit `from` query param, fall back to store value
                       const storeReturn = (typeof getTaskReturnPath === 'function') ? getTaskReturnPath() : null;
                       const returnPath = fromParam || storeReturn;
 
-                      // If this is an intro task or we came from the intro list (/sites/1),
-                      // handle it as before (don't add to stage2/3 lists).
+                      // If intro or returned from /sites/1, do not mark stage2/3 completion.
                       if ((staticTask && staticTask.level === 'intro') || returnPath === '/sites/1') {
-                        // clear returnPath if it was set to /sites/1 to avoid reuse
                         if (returnPath === '/sites/1') {
-                          try { useAppStore.getState().setTaskReturnPath(null); } catch (e) {}
+                          try { useAppStore.getState().setTaskReturnPath(null); } catch (e) { console.error('Failed to clear taskReturnPath', e); }
                         }
                       } else {
-                        // Non-intro: decide based on returnPath
+                        // Non-intro: mark stage completion and add skills as appropriate
                         if (returnPath === '/sites/2') {
                           const addStage2Completed = useAppStore.getState().addStage2Completed;
                           addStage2Completed(staticTask.numId);
                           const addStage2Skills = useAppStore.getState().addStage2Skills;
-                          const skillsToAdd: string[] = (staticTask as any)?.adds_skills || [];
+                          const skillsToAdd: string[] = (staticTask as Task)?.adds_skills || [];
                           if (skillsToAdd.length > 0) addStage2Skills(skillsToAdd);
                           useAppStore.getState().setTaskReturnPath(null);
                         } else if (returnPath === '/sites/3') {
                           const addStage3Completed = useAppStore.getState().addStage3Completed;
                           addStage3Completed(staticTask.numId);
                           const addStage3Skills = useAppStore.getState().addStage3Skills;
-                          const skillsToAdd: string[] = (staticTask as any)?.adds_skills || [];
+                          const skillsToAdd: string[] = (staticTask as Task)?.adds_skills || [];
                           if (skillsToAdd.length > 0) addStage3Skills(skillsToAdd);
                           useAppStore.getState().setTaskReturnPath(null);
                         } else {
-                          // Fallback: if task.level !== 'intro' assume stage2
+                          // Fallback: assume stage2 for non-intro tasks
                           if (staticTask && staticTask.level !== 'intro') {
                             const addStage2Completed = useAppStore.getState().addStage2Completed;
                             addStage2Completed(staticTask.numId);
                             const addStage2Skills = useAppStore.getState().addStage2Skills;
-                            const skillsToAdd: string[] = (staticTask as any)?.adds_skills || [];
+                            const skillsToAdd: string[] = (staticTask as Task)?.adds_skills || [];
                             if (skillsToAdd.length > 0) addStage2Skills(skillsToAdd);
                           }
                         }
@@ -415,7 +455,7 @@ export default function TaskInstructionPage() {
                       if (returnPath) {
                         router.push(returnPath);
                         // clear it to avoid unexpected future navigation
-                        try { useAppStore.getState().setTaskReturnPath(null); } catch (e) {}
+                        try { useAppStore.getState().setTaskReturnPath(null); } catch (e) { console.error('Failed to clear taskReturnPath', e); }
                         return;
                       }
 
