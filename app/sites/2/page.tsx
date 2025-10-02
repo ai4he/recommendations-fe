@@ -192,6 +192,15 @@ export default function TasksPage() {
     setHydrated(true);
   }, []);
 
+  // Show completion panel if stage 2 is already completed (on reload)
+  // Stage 2 is completed if: 3 tasks done AND submit button was clicked
+  useEffect(() => {
+    if (hydrated && stage2CompletedFlag) {
+      setCompletionCode('P8sTV0');
+      setShowCompletionPanel(true);
+    }
+  }, [hydrated, stage2CompletedFlag]);
+
   // (intentionally not rendering a skills legend here to avoid unused variables)
 
   // End experiment UI
@@ -291,7 +300,8 @@ export default function TasksPage() {
   const topPayload = buildPayload(topTasks as Task[]);
 
   const callBackend = async (payload: unknown[]) => {
-        const res = await fetch("http://localhost:5000/api/recommend_unsupervised_with_feat", {
+        const res = await fetch(
+          "https://rec.haielab.org/api/recommend_unsupervised_with_feat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ taken_tasks, tasks_payload: payload, user_skills: userSkills }),
@@ -581,7 +591,7 @@ export default function TasksPage() {
                   } catch (err) {
                     console.error("Failed to set stage2Completed in store", err);
                   }
-                  setCompletionCode("Stage2Pass");
+                  setCompletionCode("P8sTV0");
                   setShowCompletionPanel(true);
                 }}
               // Do not allow submission until client state has been loaded

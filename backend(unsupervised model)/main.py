@@ -329,4 +329,31 @@ async def recommend_unsupervised_with_feat(req: RecommendRequest) -> List[Recomm
             status_code=500, 
             detail=f"Error al procesar la solicitud: {str(e)}"
         )
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Prolific ID Storage Endpoint
+# ──────────────────────────────────────────────────────────────────────────────
+
+class ProlificIDRequest(BaseModel):
+    prolificId: str
+
+@app.post("/api/save-prolific-id")
+def save_prolific_id(request: ProlificIDRequest):
+    """Save Prolific ID to file"""
+    try:
+        prolific_id = request.prolificId.strip()
+        if not prolific_id:
+            raise HTTPException(status_code=400, detail="No ID provided")
+            
+        # Import datetime here to avoid adding it at the top
+        from datetime import datetime
+        
+        # Append to simple text file
+        with open('prolific_ids.txt', 'a') as f:
+            f.write(f"{prolific_id},{datetime.now().isoformat()}\n")
+            
+        return {"success": True}
+    except Exception as e:
+        print(f"Error saving Prolific ID: {e}")
+        raise HTTPException(status_code=500, detail="Failed to save")
     

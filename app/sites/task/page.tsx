@@ -249,6 +249,7 @@ export default function TaskInstructionPage() {
                     { v: "interest", t: "Interest in the topic" },
                     { v: "task_type", t: "Task type (e.g., survey, translation, image labeling)" },
                     { v: "difficulty", t: "Perceived difficulty or ease" },
+                    { v: "adding_skills", t: "Adding Skills" },
                     { v: "curiosity", t: "Curiosity / random choice" },
                   ].map((opt) => (
                     <button

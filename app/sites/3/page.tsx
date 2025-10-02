@@ -140,7 +140,7 @@ export default function TasksPage() {
   const getInitial3 = useAppStore((s) => s.getInitial3);
   const setRecommendedTasks = useAppStore((state) => state.setRecommendedTasks);
   const userSkills = useAppStore((state) => state.userSkills);
-  // feedbackHistory is available from the store if needed in the future
+  const taskFeedbacks = useAppStore((state) => state.taskFeedbacks);
   const cycleNumber = useAppStore((s) => s.currentCycle);
 
   const router = useRouter();
@@ -150,11 +150,14 @@ export default function TasksPage() {
   const setStage3Completed = useAppStore((s) => s.setStage3Completed);
   const getStage3Completed = useAppStore((s) => s.getStage3Completed);
   const setStage3CompletedFlag = useAppStore((s) => s.setStage3CompletedFlag);
-  // Read the actual skills array from the store for stage 3 (not the getter function)
   const stage3_skills = useAppStore((s) => s.stage3_skills || []);
   const [showCompletionPanel, setShowCompletionPanel] = useState(false);
-  const [completionCode, setCompletionCode] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [prolificInput, setProlificInput] = useState<string>(
+    typeof window !== "undefined" ? (localStorage.getItem("prolificId") || "") : ""
+  );
+  const [prolificSaved, setProlificSaved] = useState(
+    typeof window !== "undefined" ? !!localStorage.getItem("prolificId") : false
+  );
 
   const [isLoadingRecommendations, setIsLoadingRecommendations] = useState(false);
   // Force fetching recommendations on initial client mount/refresh so the backend
@@ -180,12 +183,13 @@ export default function TasksPage() {
         return;
       }
       setAllowed(true);
+      setPrevIncomplete(false);
     } catch (err) {
       console.error("Failed to check stage2 completion", err);
       setPrevIncomplete(true);
       setAllowed(false);
     }
-  }, [router]);
+  }, []);
   useEffect(() => {
     setEntryPoint("recommender1");
   }, [setEntryPoint]);
@@ -194,6 +198,14 @@ export default function TasksPage() {
     // Mark component as hydrated on the client to allow visibility toggles
     setHydrated(true);
   }, []);
+
+  // Show completion panel if stage 3 is already completed (on reload)
+  // Stage 3 is completed if: 3 tasks done AND submit button was clicked
+  useEffect(() => {
+    if (hydrated && stage3CompletedFlag) {
+      setShowCompletionPanel(true);
+    }
+  }, [hydrated, stage3CompletedFlag]);
 
   // Map for displaying user skill labels in the UI
   const userSkillsMapping = useMemo(() => {
@@ -252,6 +264,7 @@ export default function TasksPage() {
           };
           localStorage.setItem("app-database", JSON.stringify(emptyPersist));
           localStorage.removeItem("app-currentUserId");
+          localStorage.removeItem("prolificId");
         } catch (e) {
           console.error("Failed to overwrite localStorage during End Experiment", e);
         }
@@ -320,7 +333,8 @@ export default function TasksPage() {
   const topPayload = buildPayload(topTasks as unknown[]);
 
       const callBackend = async (payload: any[]) => {
-        const res = await fetch("http://localhost:5000/api/recommend_unsupervised_with_feat", {
+        const res = await fetch(
+          "https://rec.haielab.org/api/recommend_unsupervised_with_feat", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ taken_tasks, tasks_payload: payload, user_skills: userSkills }),
@@ -632,23 +646,54 @@ export default function TasksPage() {
       <div className="p-6 max-w-3xl mx-auto">
         <div className="mt-6 p-6 bg-white dark:bg-neutral-900 rounded-md border border-gray-200 dark:border-neutral-700">
           <h2 className="text-2xl font-semibold mb-4">Stage 3 is Complete</h2>
-          <p className="mb-2">Here is your completion code. Copy it and return to Qualtrics to continue the survey.</p>
-          <p className="mb-4">Please download the CSV file below and upload it to the Qualtrics survey as requested.</p>
+          <p className="mb-2">You have successfully completed all stages.</p>
+          <p className="mb-2">Please enter your Prolific ID below and click <em>Save ID</em> so we can mark you as a completed participant. Then, download the CSV file below and upload it to the survey to continue the study.</p>
 
-          <div className="flex flex-col sm:flex-row items-center gap-4">
-            <div className="font-mono text-lg bg-gray-100 dark:bg-neutral-800 px-3 py-2 rounded w-full sm:w-auto text-center sm:text-left">{completionCode}</div>
-            <Button
-              className="w-full sm:w-auto"
-              onClick={async () => {
-                if (!completionCode) return;
-                await navigator.clipboard.writeText(completionCode);
-                setCopied(true);
-                setTimeout(() => setCopied(false), 2000);
-              }}
-            >
-              {copied ? 'Copied' : 'Copy Code'}
-            </Button>
+          <div className="mb-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            <input
+              id="prolific"
+              aria-label="Prolific ID"
+              placeholder="Your Prolific ID"
+              value={prolificInput}
+              onChange={(e) => setProlificInput(e.target.value)}
+              className="w-full sm:w-auto px-3 py-2 border rounded bg-white text-sm"
+            />
+            <div className="flex gap-2">
+              <Button
+                onClick={async () => {
+                  const trimmed = prolificInput.trim();
+                  if (!trimmed) {
+                    alert("Please enter your Prolific ID before saving.");
+                    return;
+                  }
+
+                  try {
+                    // Send to server
+                    await fetch("https://rec.haielab.org/api/save-prolific-id", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ prolificId: trimmed }),
+                    });
+
+                    // Save locally
+                    localStorage.setItem("prolificId", trimmed);
+                    setProlificSaved(true);
+                    alert("Prolific ID saved successfully!");
+                  } catch (err) {
+                    console.error("Error:", err);
+                    alert("Failed to save. Please try again.");
+                  }
+                }}
+              >
+                {prolificSaved ? 'Update ID' : 'Save ID'}
+              </Button>
+              {prolificSaved && (
+                <span className="inline-flex items-center px-3 py-1 rounded bg-green-50 text-sm text-green-700">Saved</span>
+              )}
+            </div>
           </div>
+
+          {/* Completion pass key removed: we no longer display or copy a completion code here. */}
 
           <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <Button
@@ -656,18 +701,53 @@ export default function TasksPage() {
               className="w-full sm:w-auto"
               onClick={() => {
                 try {
-                  const completed = (stage3Completed || []).slice(0, 3);
-                  // Build CSV: header + rows with numId and id
-                  const rows = completed.map((numId) => {
-                    const t = (tasks || []).find((x) => x.numId === numId) as Task | undefined;
-                    return { numId, id: t?.id ?? "" };
+                  // Generate CSV with all task feedback data
+                  const feedbacks = taskFeedbacks || [];
+                  
+                  if (feedbacks.length === 0) {
+                    alert("No feedback data available to download.");
+                    return;
+                  }
+                  
+                  // Create CSV headers
+                  const headers = ['taskId', 'Q1', 'Q2', 'Q3'];
+                  
+                  // Map feedback data to CSV rows
+                  const rows = feedbacks.map((feedback) => {
+                    // Parse the comment field to extract Q1, Q2, Q3 answers
+                    const comment = feedback.comment || '';
+                    let q1 = '', q2 = '', q3 = '';
+                    
+                    // The comment field structure is: "original comment\n\nQ1: value\nQ2: value\nQ3: value"
+                    // Split by double newline to separate original comment from answers
+                    const parts = comment.split('\n\n');
+                    const answersSection = parts.length > 1 ? parts[parts.length - 1] : comment;
+                    
+                    // Split by single newlines and extract answers from the answers section
+                    const lines = answersSection.split('\n');
+                    lines.forEach(line => {
+                      if (line.startsWith('Q1: ')) {
+                        q1 = line.substring(4); // Remove 'Q1: ' prefix
+                      } else if (line.startsWith('Q2: ')) {
+                        q2 = line.substring(4); // Remove 'Q2: ' prefix
+                      } else if (line.startsWith('Q3: ')) {
+                        q3 = line.substring(4); // Remove 'Q3: ' prefix
+                      }
+                    });
+                    
+                    return [
+                      `"${(feedback.taskId || '').replace(/"/g, '""')}"`, // Properly quote taskId
+                      `"${q1.replace(/"/g, '""')}"`, // Properly quote Q1
+                      `"${q2.replace(/"/g, '""')}"`, // Properly quote Q2  
+                      `"${q3.replace(/"/g, '""')}"` // Properly quote Q3
+                    ].join(',');
                   });
-                  const csv = ["numId,id", ...rows.map((r) => `${r.numId},${r.id}`)].join("\n");
+                  const csv = [headers.join(','), ...rows].join('\n');
                   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
                   const url = URL.createObjectURL(blob);
                   const a = document.createElement("a");
                   a.href = url;
-                  a.download = "stage3_completed_tasks.csv";
+                  a.download = "task_feedbacks.csv";
                   document.body.appendChild(a);
                   a.click();
                   a.remove();
@@ -696,6 +776,16 @@ export default function TasksPage() {
                 Go to Qualtrics survey
               </Button>
             </div>
+          </div>
+
+          {/* End Experiment button in completion panel */}
+          <div className="mt-8 pt-4 border-t border-gray-200 flex justify-end">
+            <button
+              onClick={handleEndExperiment}
+              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
+            >
+              End Experiment
+            </button>
           </div>
         </div>
       </div>
@@ -728,7 +818,7 @@ export default function TasksPage() {
         </div>
       </div>
 
-      {/* Instructions & Submit All for Stage 2 */}
+      {/* Instructions & Submit All for Stage 3 */}
       <div className="mt-2 bg-gray-100 dark:bg-neutral-800 p-4 rounded-md border border-gray-200 dark:border-neutral-700 mb-6">
         <div className="flex items-start justify-between">
           <div>
@@ -760,7 +850,6 @@ export default function TasksPage() {
                 } catch (err) {
                   console.error("Failed to set stage3Completed in store", err);
                 }
-                setCompletionCode("Stage3Pass");
                 setShowCompletionPanel(true);
               }}
               disabled={useAppStore.getState().getStage3CompletedFlag() || (stage3Completed || []).length < 3}
