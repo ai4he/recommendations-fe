@@ -185,6 +185,18 @@ export default function TasksPage() {
     setEntryPoint("tasks");
   }, [setEntryPoint]);
 
+  // Show completion panel if stage 1 is already completed (on reload)
+  // Stage 1 is completed if: 3 tasks done AND submit button was clicked
+  useEffect(() => {
+    if (mounted) {
+      const stage1CompletedFlag = useAppStore.getState().getStage1Completed();
+      if (stage1CompletedFlag) {
+        setCompletionCode('3TgV1P');
+        setShowCompletionPanel(true);
+      }
+    }
+  }, [mounted]);
+
 
   // handleStartOver removed (unused)
 
@@ -287,7 +299,7 @@ export default function TasksPage() {
 
         try {
           const response = await fetch(
-            "http://localhost:5000/api/recommend_unsupervised_with_feat",
+            "https://rec.haielab.org/api/recommend_unsupervised_with_feat",
             {
               method: "POST",
               headers: {
@@ -452,7 +464,7 @@ export default function TasksPage() {
                     onClick={async () => {
                         const completedCount = initial3?.length || 0;
                         if (completedCount >= 3) {
-                          const sample = 'Stage1Pass';
+                          const sample = '3TgV1P';
                           try {
                             // Ensure only the first three are used as the canonical initial3
                             setInitial3((initial3 || []).slice(0, 3));
