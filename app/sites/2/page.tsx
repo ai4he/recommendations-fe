@@ -727,8 +727,8 @@ export default function TasksPage() {
       </div>
       )}
 
-      {/* End Experiment button placed at the bottom of the page so user must scroll to access it */}
-      {!showCompletionPanel && (
+      {/* End Experiment button - HIDDEN */}
+      {false && (
         <div className="mt-12 mb-8 flex justify-end">
           <button
             onClick={handleEndExperiment}

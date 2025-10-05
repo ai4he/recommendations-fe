@@ -779,14 +779,16 @@ export default function TasksPage() {
           </div>
 
           {/* End Experiment button in completion panel */}
-          <div className="mt-8 pt-4 border-t border-gray-200 flex justify-end">
-            <button
-              onClick={handleEndExperiment}
-              className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
-            >
-              End Experiment
-            </button>
-          </div>
+          {false && (
+            <div className="mt-8 pt-4 border-t border-gray-200 flex justify-end">
+              <button
+                onClick={handleEndExperiment}
+                className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded shadow-lg"
+              >
+                End Experiment
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1070,8 +1072,8 @@ export default function TasksPage() {
         </div>
       )}
 
-      {/* End Experiment button placed at the bottom of the page so user must scroll to access it */}
-      {!showCompletionPanel && (
+      {/* End Experiment button - HIDDEN */}
+      {false && (
         <div className="mt-12 mb-8 flex justify-end">
           <button
             onClick={handleEndExperiment}
