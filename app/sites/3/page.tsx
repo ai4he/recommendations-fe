@@ -169,6 +169,12 @@ export default function TasksPage() {
   // whose visibility depends on client-only persisted state (stage2_skills).
   const [hydrated, setHydrated] = useState(false);
 
+  // Onboarding tooltip state for locked tasks
+  const [showOnboardingTooltip, setShowOnboardingTooltip] = useState(false);
+  const [hasSeenOnboarding, setHasSeenOnboarding] = useState(
+    typeof window !== "undefined" ? !!localStorage.getItem("hasSeenTaskOnboarding") : false
+  );
+
   const { setEntryPoint } = useAppStore();
   // gating: only allow this page to load if stage 2 was completed for the current user
   const [allowed, setAllowed] = useState(false);
@@ -206,6 +212,8 @@ export default function TasksPage() {
       setShowCompletionPanel(true);
     }
   }, [hydrated, stage3CompletedFlag]);
+
+
 
   // Map for displaying user skill labels in the UI
   const userSkillsMapping = useMemo(() => {
@@ -562,6 +570,22 @@ export default function TasksPage() {
     return all; // base list; sorting/shuffling applied below
   }, [displayTasks]);
 
+  // Show onboarding tooltip for locked tasks
+  useEffect(() => {
+    if (hydrated && !hasSeenOnboarding && displayTasks.length > 0) {
+      // Check if there are any locked tasks
+      const hasLockedTasks = displayTasks.some(task => {
+        const required = task.requiredSkills || [];
+        const isLocked = task.locked && required.length > 0 && !required.every((rs: string) => (stage3_skills || []).includes(rs));
+        return isLocked;
+      });
+      
+      if (hasLockedTasks) {
+        setShowOnboardingTooltip(true);
+      }
+    }
+  }, [hydrated, hasSeenOnboarding, displayTasks, stage3_skills]);
+
   // threeOrMoreCompleted not currently used; compute on-demand if needed.
 
   // Show condition: use per-user stage3 completed flag or show until 3 completed
@@ -624,6 +648,16 @@ export default function TasksPage() {
       );
     }
     return "Start Task";
+  };
+
+  // Function to dismiss onboarding tooltip
+  const dismissOnboardingTooltip = () => {
+    console.log("Dismissing onboarding tooltip");
+    setShowOnboardingTooltip(false);
+    setHasSeenOnboarding(true);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("hasSeenTaskOnboarding", "true");
+    }
   };
 
   // Keep behavior identical to page 1: if completion panel is shown, render only that panel.
@@ -837,6 +871,53 @@ export default function TasksPage() {
           </div>
         </div>
       </div>
+
+      {/* Onboarding Tooltip for Locked Tasks */}
+      {console.log("Rendering tooltip check:", { showOnboardingTooltip, hasSeenOnboarding })}
+      {showOnboardingTooltip && (
+        <div className="relative mb-6">
+          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 shadow-sm">
+            <div className="flex items-start justify-between">
+              <div className="flex items-center">
+                <div className="flex-shrink-0 mr-3">
+                  <svg
+                    className="h-5 w-5 text-blue-500"
+                    fill="none"
+                    stroke="currentColor"
+                    viewBox="0 0 24 24"
+                    xmlns="http://www.w3.org/2000/svg"
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                    />
+                  </svg>
+                </div>
+                <div>
+                  <h3 className="text-sm font-medium text-blue-800">
+                    Understanding Task Dependencies
+                  </h3>
+                  <p className="text-sm text-blue-700 mt-1">
+                    Some tasks are initially locked and will unlock after you complete related ones. 
+                    Look for tasks that teach the required skills - completing them will unlock more opportunities!
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={dismissOnboardingTooltip}
+                className="flex-shrink-0 ml-4 text-blue-400 hover:text-blue-600 focus:outline-none"
+                aria-label="Dismiss tooltip"
+              >
+                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
         {show && (
         <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">

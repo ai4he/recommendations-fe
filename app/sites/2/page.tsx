@@ -434,6 +434,8 @@ export default function TasksPage() {
     return all; // base list; sorting/shuffling applied below
   }, [displayTasks]);
 
+
+
   // Show condition requested by user. Guard with `hydrated` so initial
   // render remains stable between server and client. Until hydrated we
   // default to showing the content (so SSR/initial client HTML match).
@@ -493,6 +495,8 @@ export default function TasksPage() {
     }
     return "Start Task";
   };
+
+
 
   // Keep behavior identical to page 1: if completion panel is shown, render only that panel.
   if (showCompletionPanel) {
@@ -587,7 +591,6 @@ export default function TasksPage() {
           </div>
         </div>
       </div>
-
   {show && (
         <div className="grid gap-6 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
           {sortedTasks.map((task) => {
