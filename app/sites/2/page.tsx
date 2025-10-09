@@ -515,22 +515,6 @@ export default function TasksPage() {
               {copied ? 'Copied' : 'Copy Code'}
             </Button>
           </div>
-          <div className="mt-3 w-full sm:w-auto">
-            <Button
-              variant="outline"
-              className="w-full"
-              onClick={() => {
-                // Navigate to Qualtrics in the same tab (consistent with Stage 1)
-                try {
-                  window.location.href = "https://clemson.ca1.qualtrics.com/jfe/form/SV_0vsvk97l1Si8JwO";
-                } catch (err) {
-                  console.error('Failed to navigate to Qualtrics', err);
-                }
-              }}
-            >
-              Go to Qualtrics survey
-            </Button>
-          </div>
         </div>
       </div>
     );

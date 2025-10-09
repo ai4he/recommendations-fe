@@ -684,22 +684,13 @@ export default function TasksPage() {
                     alert("Failed to save. Please try again.");
                   }
                 }}
+                disabled={prolificSaved}
               >
-                {prolificSaved ? 'Update ID' : 'Save ID'}
+                Save ID
               </Button>
-              {prolificSaved && (
-                <span className="inline-flex items-center px-3 py-1 rounded bg-green-50 text-sm text-green-700">Saved</span>
-              )}
-            </div>
-          </div>
-
-          {/* Completion pass key removed: we no longer display or copy a completion code here. */}
-
-          <div className="mt-4 flex flex-col sm:flex-row items-start sm:items-center gap-3">
-            <Button
-              variant="secondary"
-              className="w-full sm:w-auto"
-              onClick={() => {
+              <Button
+                variant="secondary"
+                onClick={() => {
                 try {
                   // Generate CSV with all task feedback data
                   const feedbacks = taskFeedbacks || [];
@@ -756,24 +747,8 @@ export default function TasksPage() {
                   console.error("Failed to generate CSV", err);
                 }
               }}
-            >
-              Download CSV
-            </Button>
-
-            <div className="w-full sm:w-auto">
-              <Button
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  try {
-                    // Navigate to Qualtrics in the same tab
-                    window.location.href = "https://clemson.ca1.qualtrics.com/jfe/form/SV_0vsvk97l1Si8JwO";
-                  } catch (e) {
-                    console.error('Failed to navigate to Qualtrics', e);
-                  }
-                }}
               >
-                Go to Qualtrics survey
+                Download CSV
               </Button>
             </div>
           </div>
@@ -1015,7 +990,7 @@ export default function TasksPage() {
                       <div className="w-full bg-gray-100 text-gray-800 border border-gray-200 rounded-md px-3 py-2 text-sm space-y-1">
                         {hasRequirements && (hydrated ? (!isUnlockedForStage2) : true) && (
                           <div className="text-sm text-gray-800 dark:text-gray-200">
-                            To unlock this: complete tasks with these skills:
+                            To unlock this: complete one task with these skills:
                             <span className="ml-2 inline-flex items-center gap-2">
                               {requirementLabels.map((label: string, idx: number) => (
                                 <span key={idx} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-white/90 dark:bg-neutral-900/80 text-gray-800 dark:text-gray-200 border border-gray-200 dark:border-neutral-700 shadow-sm">
