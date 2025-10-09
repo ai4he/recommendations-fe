@@ -652,7 +652,6 @@ export default function TasksPage() {
 
   // Function to dismiss onboarding tooltip
   const dismissOnboardingTooltip = () => {
-    console.log("Dismissing onboarding tooltip");
     setShowOnboardingTooltip(false);
     setHasSeenOnboarding(true);
     if (typeof window !== "undefined") {
@@ -873,7 +872,6 @@ export default function TasksPage() {
       </div>
 
       {/* Onboarding Tooltip for Locked Tasks */}
-      {console.log("Rendering tooltip check:", { showOnboardingTooltip, hasSeenOnboarding })}
       {showOnboardingTooltip && (
         <div className="relative mb-6">
           <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 shadow-sm">
