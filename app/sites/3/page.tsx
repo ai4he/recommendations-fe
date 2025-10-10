@@ -629,6 +629,39 @@ export default function TasksPage() {
     return [...recommendedList, ...others];
   }, [visibleTasks, recommendedTaskIds, cycleNumber]);
 
+  // Save the display order with detailed task information
+  useEffect(() => {
+    if (sortedTasks.length > 0) {
+      const taskDisplayData = sortedTasks.map(task => {
+        const isRecommended = recommendedTaskIds.has(task.numId);
+        const recommendation = recommendedMap.get(task.numId);
+        const stage3Set = new Set(stage3Completed || []);
+        const isCompleted = Boolean(task.completed) || stage3Set.has(task.numId);
+        
+        return {
+          task_numid: task.numId,
+          task_name: task.name || `${toTitleCase(task.type)}: ${toTitleCase(task.name)}`,
+          recommended: isRecommended,
+          score: recommendation?.score || null,
+          completed: isCompleted,
+          position: sortedTasks.indexOf(task) + 1 // 1-based position
+        };
+      });
+      
+      // Save to localStorage
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("taskDisplayData_stage3", JSON.stringify(taskDisplayData));
+          console.log("Saved task display data:", taskDisplayData);
+        } catch (error) {
+          console.error("Failed to save task display data:", error);
+        }
+      }
+      
+
+    }
+  }, [sortedTasks, recommendedTaskIds, recommendedMap, stage3Completed]);
+
   // Helper function to render button content based on task state
   const getButtonContent = (isLocked: boolean, isCompleted?: boolean) => {
     if (isLocked) {
@@ -701,17 +734,46 @@ export default function TasksPage() {
                   }
 
                   try {
-                    // Send to server
-                    await fetch("https://rec.haielab.org/api/save-prolific-id", {
+                    // Get task display data from both stages
+                    const stage2Data = typeof window !== "undefined" ? 
+                      (() => {
+                        try {
+                          const saved = localStorage.getItem("taskDisplayData_stage2");
+                          return saved ? JSON.parse(saved) : [];
+                        } catch (e) {
+                          console.error("Failed to retrieve Stage 2 data:", e);
+                          return [];
+                        }
+                      })() : [];
+
+                    const stage3Data = typeof window !== "undefined" ? 
+                      (() => {
+                        try {
+                          const saved = localStorage.getItem("taskDisplayData_stage3");
+                          return saved ? JSON.parse(saved) : [];
+                        } catch (e) {
+                          console.error("Failed to retrieve Stage 3 data:", e);
+                          return [];
+                        }
+                      })() : [];
+
+                    // Send data to server
+                    await fetch("https://rec.haielab.org/api/save-prolific-data", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ prolificId: trimmed }),
+                      body: JSON.stringify({ 
+                        prolificId: trimmed,
+                        taskDisplayData: {
+                          stage2: stage2Data,
+                          stage3: stage3Data
+                        }
+                      }),
                     });
 
                     // Save locally
                     localStorage.setItem("prolificId", trimmed);
                     setProlificSaved(true);
-                    alert("Prolific ID saved successfully!");
+                    alert("Prolific ID and study data saved successfully!");
                   } catch (err) {
                     console.error("Error:", err);
                     alert("Failed to save. Please try again.");

@@ -383,6 +383,13 @@ export default function TasksPage() {
     return new Set(recommendedTasks.map((t) => t.task));
   }, [recommendedTasks]);
 
+  // Map of numId -> Recommendation for quick lookup.
+  const recommendedMap = useMemo(() => {
+    const m = new Map<number, Recommendation>();
+    (recommendedTasks || []).forEach((r) => m.set(r.task, r));
+    return m;
+  }, [recommendedTasks]);
+
   // (don't create a map unless we need it; keeping this out avoids an unused-vars warning)
 
   const displayTasks = useMemo(() => {
@@ -475,6 +482,39 @@ export default function TasksPage() {
     return [...recommendedList, ...others];
   }, [visibleTasks, recommendedTaskIds, cycleNumber]);
 
+  // Save the display order with detailed task information
+  useEffect(() => {
+    if (sortedTasks.length > 0) {
+      const taskDisplayData = sortedTasks.map(task => {
+        const isRecommended = recommendedTaskIds.has(task.numId);
+        const recommendation = recommendedMap.get(task.numId);
+        const stage2Set = new Set(stage2Completed || []);
+        const isCompleted = Boolean(task.completed) || stage2Set.has(task.numId);
+        
+        return {
+          task_numid: task.numId,
+          task_name: task.name || `${toTitleCase(task.type)}: ${toTitleCase(task.name)}`,
+          recommended: isRecommended,
+          score: recommendation?.score || null,
+          completed: isCompleted,
+          position: sortedTasks.indexOf(task) + 1 // 1-based position
+        };
+      });
+      
+      // Save to localStorage
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem("taskDisplayData_stage2", JSON.stringify(taskDisplayData));
+          console.log("Saved task display data (Stage 2):", taskDisplayData);
+        } catch (error) {
+          console.error("Failed to save task display data (Stage 2):", error);
+        }
+      }
+      
+
+    }
+  }, [sortedTasks, recommendedTaskIds, recommendedMap, stage2Completed]);
+
   // Helper function to render button content based on task state
   const getButtonContent = (isLocked: boolean, isCompleted?: boolean) => {
     if (isLocked) {
@@ -495,8 +535,6 @@ export default function TasksPage() {
     }
     return "Start Task";
   };
-
-
 
   // Keep behavior identical to page 1: if completion panel is shown, render only that panel.
   if (showCompletionPanel) {
